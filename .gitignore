@@ -1,0 +1,21 @@
+# 前端构建与依赖
+node_modules/
+dist/
+.npm-cache/
+
+# Python 环境与缓存
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Rust / Tauri 构建产物
+src-tauri/target/
+
+# 本地配置与历史记录
+app_settings.json
+rename_history.json
+
+# 系统文件
+.DS_Store
+Thumbs.db

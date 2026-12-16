@@ -1,0 +1,24 @@
+[package]
+name = "mtototools"
+version = "0.1.0"
+description = "mtototools 桌面效率工具集"
+authors = ["mtototools Contributors"]
+edition = "2021"
+
+[lib]
+name = "mtototools_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+encoding_rs = "0.8"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+walkdir = "2"

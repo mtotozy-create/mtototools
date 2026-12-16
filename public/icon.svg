@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="topHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <filter id="cardShadow" x="-12%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0F172A" flood-opacity="0.22" />
+    </filter>
+    <filter id="markShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#1E3A8A" flood-opacity="0.26" />
+    </filter>
+  </defs>
+
+  <!-- macOS 规范圆角底板 -->
+  <rect
+    x="100"
+    y="100"
+    width="824"
+    height="824"
+    rx="186"
+    ry="186"
+    fill="url(#bgGrad)"
+    filter="url(#cardShadow)"
+  />
+
+  <!-- 极轻微顶部高光层，增强精致质感 -->
+  <rect
+    x="102"
+    y="102"
+    width="820"
+    height="820"
+    rx="184"
+    ry="184"
+    fill="url(#topHighlight)"
+    stroke="#FFFFFF"
+    stroke-opacity="0.2"
+    stroke-width="4"
+  />
+
+  <!-- 极简几何 M 字标与顶部节点 -->
+  <g filter="url(#markShadow)">
+    <path
+      d="M 304 686 L 304 378 L 512 574 L 720 378 L 720 686"
+      fill="none"
+      stroke="#FFFFFF"
+      stroke-width="86"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <circle cx="512" cy="348" r="44" fill="#DBEAFE" />
+  </g>
+</svg>
