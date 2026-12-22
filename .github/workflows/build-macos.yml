@@ -39,17 +39,10 @@ jobs:
         run: python3 scripts/bump_version.py --check
 
   build-macos:
-    name: Build macOS (${{ matrix.arch }})
+    name: Build macOS (aarch64 & x64)
     needs: test
+    # 单台 macos-latest 顺序编译双架构，避免并发申请多台 macOS arm64 runner 触发 GitHub 排队超时
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: aarch64
-            target: aarch64-apple-darwin
-          - arch: x64
-            target: x86_64-apple-darwin
 
     steps:
       - name: Checkout repository
@@ -64,48 +57,55 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Cache Rust build artifacts
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "src-tauri -> target"
-          # 按目标架构隔离缓存，避免 arm64 与 x86_64 互相覆盖
-          key: ${{ matrix.target }}
+          key: macos-dual-arch
 
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Tauri macOS bundle
+      - name: Build Tauri macOS bundles (aarch64 & x64)
         env:
           # CI=true 可让 Tauri 的 bundle_dmg.sh 跳过无头环境下不稳定的 Finder AppleScript 样式步骤
           CI: "true"
-        run: npm run tauri:build -- --target ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          npm run tauri:build -- --target aarch64-apple-darwin
+          npm run tauri:build -- --target x86_64-apple-darwin
 
       - name: Prepare release artifacts
         shell: bash
         run: |
           set -euo pipefail
-          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
           OUT_DIR="dist-artifacts"
           mkdir -p "$OUT_DIR"
 
-          # 复制生成的 DMG 安装包
-          cp "$BUNDLE_DIR"/dmg/*.dmg "$OUT_DIR"/
+          for entry in "aarch64:aarch64-apple-darwin" "x64:x86_64-apple-darwin"; do
+            ARCH="${entry%%:*}"
+            TARGET="${entry##*:}"
+            BUNDLE_DIR="src-tauri/target/${TARGET}/release/bundle"
 
-          # 使用 ditto 打包 .app，保留 macOS 资源分叉、符号链接与可执行权限
-          APP_PATH=$(find "$BUNDLE_DIR/macos" -maxdepth 1 -name "*.app" | head -n 1)
-          APP_NAME=$(basename "$APP_PATH" .app)
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$APP_PATH" \
-            "$OUT_DIR/${APP_NAME}_macos_${{ matrix.arch }}.app.zip"
+            # 复制生成的 DMG 安装包
+            cp "$BUNDLE_DIR"/dmg/*.dmg "$OUT_DIR"/
+
+            # 使用 ditto 打包 .app，保留 macOS 资源分叉、符号链接与可执行权限
+            APP_PATH=$(find "$BUNDLE_DIR/macos" -maxdepth 1 -name "*.app" | head -n 1)
+            APP_NAME=$(basename "$APP_PATH" .app)
+            ditto -c -k --sequesterRsrc --keepParent \
+              "$APP_PATH" \
+              "$OUT_DIR/${APP_NAME}_macos_${ARCH}.app.zip"
+          done
 
           ls -lh "$OUT_DIR"
 
       - name: Upload macOS build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mtototools-macos-${{ matrix.arch }}
+          name: mtototools-macos-all
           path: dist-artifacts/*
           retention-days: 14
 
