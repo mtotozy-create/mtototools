@@ -1,0 +1,136 @@
+name: Build macOS
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  # 同一分支/PR 重复推送时取消旧构建，但保留 tag 发布构建不被取消
+  group: build-macos-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    name: Test & Version Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run Python unit tests
+        run: pytest
+
+      - name: Check version sync
+        run: python3 scripts/bump_version.py --check
+
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    needs: test
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            target: aarch64-apple-darwin
+          - arch: x64
+            target: x86_64-apple-darwin
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          # 按目标架构隔离缓存，避免 arm64 与 x86_64 互相覆盖
+          key: ${{ matrix.target }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri macOS bundle
+        env:
+          # CI=true 可让 Tauri 的 bundle_dmg.sh 跳过无头环境下不稳定的 Finder AppleScript 样式步骤
+          CI: "true"
+        run: npm run tauri:build -- --target ${{ matrix.target }}
+
+      - name: Prepare release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE_DIR="src-tauri/target/${{ matrix.target }}/release/bundle"
+          OUT_DIR="dist-artifacts"
+          mkdir -p "$OUT_DIR"
+
+          # 复制生成的 DMG 安装包
+          cp "$BUNDLE_DIR"/dmg/*.dmg "$OUT_DIR"/
+
+          # 使用 ditto 打包 .app，保留 macOS 资源分叉、符号链接与可执行权限
+          APP_PATH=$(find "$BUNDLE_DIR/macos" -maxdepth 1 -name "*.app" | head -n 1)
+          APP_NAME=$(basename "$APP_PATH" .app)
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$APP_PATH" \
+            "$OUT_DIR/${APP_NAME}_macos_${{ matrix.arch }}.app.zip"
+
+          ls -lh "$OUT_DIR"
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtototools-macos-${{ matrix.arch }}
+          path: dist-artifacts/*
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: build-macos
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: mtototools-macos-*
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          draft: false
