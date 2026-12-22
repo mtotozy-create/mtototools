@@ -35,7 +35,6 @@
 ### 系统与设置
 - **运行环境自检**：查看 Python Worker 与 `ffmpeg` / `ffprobe` 状态，支持配置自定义可执行文件路径。
 - **中英双语界面**：默认英文，可在设置页即时切换为简体中文。
-- **版本管理**：统一管理前端、Tauri 与 Rust 的 SemVer 版本号，并在界面内展示当前版本。
 
 ## 技术栈
 
@@ -68,18 +67,3 @@ npm run tauri:build
 # 运行 Python 单元测试
 pytest
 ```
-
-## 版本管理
-
-项目通过 [scripts/bump_version.py](./scripts/bump_version.py) 统一同步 `package.json`、`src-tauri/tauri.conf.json` 与 `src-tauri/Cargo.toml` 的版本号。
-
-```bash
-# 校验三处配置文件版本号是否一致
-npm run version:check
-
-# 升级或指定版本号（支持 patch | minor | major | 具体 SemVer）
-npm run version:bump -- patch
-npm run version:bump -- 0.2.0
-```
-
-版本变更记录请参见 [CHANGELOG.md](./CHANGELOG.md)。

@@ -35,7 +35,6 @@ A fast, local-first desktop utility suite built with **Tauri v2 + React + TypeSc
 ### System & Settings
 - **Environment Diagnostics**: Inspect Python Worker, `ffmpeg`, and `ffprobe` availability and configure custom binary paths.
 - **Bilingual UI**: English by default with instant switching to Simplified Chinese (`简体中文`).
-- **Version Management**: Unified Semantic Versioning across frontend, Tauri, and Rust manifests.
 
 ## Tech Stack
 
@@ -68,18 +67,3 @@ npm run tauri:build
 # Run Python unit tests
 pytest
 ```
-
-## Version Management
-
-Application versions are synchronized across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` via [scripts/bump_version.py](./scripts/bump_version.py).
-
-```bash
-# Verify all version manifests are in sync
-npm run version:check
-
-# Bump version (supports patch | minor | major | explicit SemVer)
-npm run version:bump -- patch
-npm run version:bump -- 0.2.0
-```
-
-See [CHANGELOG.md](./CHANGELOG.md) for release history.
