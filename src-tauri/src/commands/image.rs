@@ -193,36 +193,36 @@ pub fn save_watermarked_image(
     data: Vec<u8>,
 ) -> Result<SavedImageResult, String> {
     if data.is_empty() {
-        return Err("导出图片数据为空".to_string());
+        return Err("Exported image data is empty".to_string());
     }
 
     let source = PathBuf::from(source_path.trim());
     if !source.is_file() {
-        return Err(format!("源图片不存在: {source_path}"));
+        return Err(format!("Source image does not exist: {source_path}"));
     }
 
     let normalized_ext = extension.trim().trim_start_matches('.').to_ascii_lowercase();
     if !ALLOWED_EXPORT_EXTENSIONS.contains(&normalized_ext.as_str()) {
-        return Err(format!("不支持的导出图片格式: {extension}"));
+        return Err(format!("Unsupported export image format: {extension}"));
     }
 
     let stem = source
         .file_stem()
         .and_then(|s| s.to_str())
-        .ok_or_else(|| "无法解析源图片文件名".to_string())?;
+        .ok_or_else(|| "Unable to parse source image filename".to_string())?;
 
     let target_dir = match output_dir.as_deref().map(str::trim) {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
         _ => {
             let parent = source
                 .parent()
-                .ok_or_else(|| "无法解析源图片所在目录".to_string())?;
+                .ok_or_else(|| "Unable to resolve source image directory".to_string())?;
             parent.join("watermarked")
         }
     };
 
     fs::create_dir_all(&target_dir)
-        .map_err(|err| format!("创建输出目录失败 ({}): {err}", target_dir.display()))?;
+        .map_err(|err| format!("Failed to create output directory ({}): {err}", target_dir.display()))?;
 
     let clean_suffix = sanitize_suffix(&suffix);
     let target_path = resolve_non_conflicting_path(
@@ -234,7 +234,7 @@ pub fn save_watermarked_image(
     );
 
     fs::write(&target_path, &data)
-        .map_err(|err| format!("写入图片文件失败 ({}): {err}", target_path.display()))?;
+        .map_err(|err| format!("Failed to write image file ({}): {err}", target_path.display()))?;
 
     let file_name = target_path
         .file_name()

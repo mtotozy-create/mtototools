@@ -17,6 +17,7 @@ import {
   Trash2,
   X
 } from "lucide-react";
+import { useI18n } from "../../i18n";
 import { openPath, saveWatermarkedImage, scanImagePaths } from "../../lib/api";
 import type {
   ImageFileInfo,
@@ -33,6 +34,7 @@ import {
   DEFAULT_WATERMARK_CONFIG,
   FONT_OPTIONS,
   QUICK_COLORS,
+  getBuiltinPresets,
   loadCustomPresets,
   saveCustomPresets
 } from "./presets";
@@ -56,16 +58,16 @@ interface ExportProgressState {
   errors: Array<{ fileName: string; reason: string }>;
 }
 
-const ANCHOR_ITEMS: Array<{ value: WatermarkAnchor; label: string }> = [
-  { value: "top-left", label: "左上" },
-  { value: "top-center", label: "上中" },
-  { value: "top-right", label: "右上" },
-  { value: "middle-left", label: "左中" },
-  { value: "middle-center", label: "居中" },
-  { value: "middle-right", label: "右中" },
-  { value: "bottom-left", label: "左下" },
-  { value: "bottom-center", label: "下中" },
-  { value: "bottom-right", label: "右下" }
+const ANCHOR_ITEMS: Array<{ value: WatermarkAnchor; label: string; labelEn: string }> = [
+  { value: "top-left", label: "左上", labelEn: "TL" },
+  { value: "top-center", label: "上中", labelEn: "TC" },
+  { value: "top-right", label: "右上", labelEn: "TR" },
+  { value: "middle-left", label: "左中", labelEn: "ML" },
+  { value: "middle-center", label: "居中", labelEn: "C" },
+  { value: "middle-right", label: "右中", labelEn: "MR" },
+  { value: "bottom-left", label: "左下", labelEn: "BL" },
+  { value: "bottom-center", label: "下中", labelEn: "BC" },
+  { value: "bottom-right", label: "右下", labelEn: "BR" }
 ];
 
 const INITIAL_EXPORT_STATE: ExportProgressState = {
@@ -87,6 +89,7 @@ const INITIAL_EXPORT_STATE: ExportProgressState = {
  * - 导出与预览共用同一套渲染逻辑，自动防重名写盘、不覆盖原图
  */
 export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
+  const { pick, locale } = useI18n();
   const [images, setImages] = useState<ImageFileInfo[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [dimensionsMap, setDimensionsMap] = useState<
@@ -113,9 +116,11 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
   const [exportState, setExportState] = useState<ExportProgressState>(INITIAL_EXPORT_STATE);
   const cancelRequestedRef = useRef(false);
 
+  const builtinPresets = useMemo(() => getBuiltinPresets(locale), [locale]);
+
   const allPresets = useMemo(
-    () => [...BUILTIN_PRESETS, ...customPresets],
-    [customPresets]
+    () => [...builtinPresets, ...customPresets],
+    [builtinPresets, customPresets]
   );
 
   const selectedImage = useMemo(() => {
@@ -125,20 +130,28 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
     return images.find((img) => img.path === selectedPath) ?? images[0];
   }, [images, selectedPath]);
 
-  const mergeScannedImages = useCallback((incoming: ImageFileInfo[]) => {
-    if (incoming.length === 0) {
-      setImportError("未找到支持的图片文件（支持 JPG / PNG / WebP / BMP / GIF）");
-      return;
-    }
-    setImportError(null);
-    setImages((prev) => {
-      const existingPaths = new Set(prev.map((item) => item.path));
-      const added = incoming.filter((item) => !existingPaths.has(item.path));
-      const next = [...prev, ...added];
-      setSelectedPath((current) => current ?? next[0]?.path ?? null);
-      return next;
-    });
-  }, []);
+  const mergeScannedImages = useCallback(
+    (incoming: ImageFileInfo[]) => {
+      if (incoming.length === 0) {
+        setImportError(
+          pick(
+            "No supported image files found (supports JPG / PNG / WebP / BMP / GIF)",
+            "未找到支持的图片文件（支持 JPG / PNG / WebP / BMP / GIF）"
+          )
+        );
+        return;
+      }
+      setImportError(null);
+      setImages((prev) => {
+        const existingPaths = new Set(prev.map((item) => item.path));
+        const added = incoming.filter((item) => !existingPaths.has(item.path));
+        const next = [...prev, ...added];
+        setSelectedPath((current) => current ?? next[0]?.path ?? null);
+        return next;
+      });
+    },
+    [pick]
+  );
 
   // 监听 Tauri 原生文件拖拽事件（仅在当前工具激活时生效）
   useEffect(() => {
@@ -189,10 +202,10 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
   const handleSelectFiles = useCallback(async () => {
     const selected = await open({
       multiple: true,
-      title: "选择要加水印的图片",
+      title: pick("Select images to watermark", "选择要加水印的图片"),
       filters: [
         {
-          name: "图片文件",
+          name: pick("Image Files", "图片文件"),
           extensions: ["jpg", "jpeg", "png", "webp", "bmp", "gif"]
         }
       ]
@@ -207,13 +220,13 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error));
     }
-  }, [mergeScannedImages]);
+  }, [mergeScannedImages, pick]);
 
   const handleSelectDirectory = useCallback(async () => {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: "选择包含图片的文件夹"
+      title: pick("Select folder containing images", "选择包含图片的文件夹")
     });
     if (!selected || Array.isArray(selected)) {
       return;
@@ -224,19 +237,19 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error));
     }
-  }, [includeSubdirs, mergeScannedImages]);
+  }, [includeSubdirs, mergeScannedImages, pick]);
 
   const handleSelectOutputDir = useCallback(async () => {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: "选择水印图片输出目录"
+      title: pick("Select output directory for watermarked images", "选择水印图片输出目录")
     });
     if (!selected || Array.isArray(selected)) {
       return;
     }
     setExportOptions((prev) => ({ ...prev, outputDir: selected }));
-  }, []);
+  }, [pick]);
 
   const handleRemoveImage = useCallback((pathToRemove: string) => {
     setImages((prev) => {
@@ -447,28 +460,37 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
     <div className="tool-page wm-page">
       <header className="page-header">
         <div>
-          <h1>图片加水印</h1>
+          <h1>{pick("Image Watermark", "图片加水印")}</h1>
           <p className="page-desc">
-            支持批量导入、实时画布预览、单点拖拽与全屏斜纹平铺，自动防重名导出不覆盖原图
+            {pick(
+              "Batch import, live canvas preview, single-point drag or full-screen diagonal tiling, with non-destructive export",
+              "支持批量导入、实时画布预览、单点拖拽与全屏斜纹平铺，自动防重名导出不覆盖原图"
+            )}
           </p>
         </div>
 
         <div className="header-actions">
-          <label className="checkbox-inline" title="导入文件夹或拖拽文件夹时递归扫描子目录">
+          <label
+            className="checkbox-inline"
+            title={pick(
+              "Recursively scan subfolders when importing or dropping directories",
+              "导入文件夹或拖拽文件夹时递归扫描子目录"
+            )}
+          >
             <input
               type="checkbox"
               checked={includeSubdirs}
               onChange={(e) => setIncludeSubdirs(e.target.checked)}
             />
-            包含子目录
+            {pick("Include subfolders", "包含子目录")}
           </label>
           <button type="button" className="btn-secondary" onClick={handleSelectFiles}>
             <ImagePlus size={16} />
-            选择图片
+            {pick("Select Images", "选择图片")}
           </button>
           <button type="button" className="btn-secondary" onClick={handleSelectDirectory}>
             <FolderOpen size={16} />
-            导入目录
+            {pick("Import Folder", "导入目录")}
           </button>
           {images.length > 0 && (
             <button
@@ -478,7 +500,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
               disabled={exportState.running}
             >
               <Trash2 size={16} />
-              清空
+              {pick("Clear", "清空")}
             </button>
           )}
         </div>
@@ -506,11 +528,17 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                 </div>
                 <div className="wm-drop-title">
                   {isDragOver
-                    ? "松开鼠标即可导入图片"
-                    : "拖拽图片或文件夹到这里，或点击选择图片"}
+                    ? pick("Release to import images", "松开鼠标即可导入图片")
+                    : pick(
+                        "Drag images or folders here, or click to select images",
+                        "拖拽图片或文件夹到这里，或点击选择图片"
+                      )}
                 </div>
                 <div className="wm-drop-sub">
-                  支持 JPG / PNG / WebP / BMP / GIF，批量处理时自动按图片短边比例自适应字号
+                  {pick(
+                    "Supports JPG / PNG / WebP / BMP / GIF; font size scales automatically with each image's short side",
+                    "支持 JPG / PNG / WebP / BMP / GIF，批量处理时自动按图片短边比例自适应字号"
+                  )}
                 </div>
               </div>
             )}
@@ -521,9 +549,11 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             <section className="card wm-queue-card">
               <div className="card-header">
                 <h2>
-                  待处理图片（{images.length} 张）
+                  {pick(`Images (${images.length})`, `待处理图片（${images.length} 张）`)}
                 </h2>
-                <span className="muted-text">点击切换实时预览</span>
+                <span className="muted-text">
+                  {pick("Click to switch live preview", "点击切换实时预览")}
+                </span>
               </div>
 
               <div className="wm-queue-strip">
@@ -546,7 +576,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                         <button
                           type="button"
                           className="wm-thumb-remove"
-                          title="移出列表"
+                          title={pick("Remove from list", "移出列表")}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemoveImage(item.path);
@@ -578,20 +608,31 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     <>
                       <span className="status-dot running" />
                       <span>
-                        正在处理 ({exportState.current}/{exportState.total})：
-                        {exportState.currentFile}
+                        {pick(
+                          `Processing (${exportState.current}/${exportState.total}): ${exportState.currentFile}`,
+                          `正在处理 (${exportState.current}/${exportState.total})：${exportState.currentFile}`
+                        )}
                       </span>
                     </>
                   ) : exportState.cancelled ? (
                     <span>
-                      已中止导出（已完成 {exportState.succeeded} 张）
+                      {pick(
+                        `Export cancelled (${exportState.succeeded} completed)`,
+                        `已中止导出（已完成 ${exportState.succeeded} 张）`
+                      )}
                     </span>
                   ) : (
                     <>
                       <CheckCircle2 size={16} className="wm-icon-success" />
                       <span>
-                        导出完成：成功 {exportState.succeeded} 张
-                        {exportState.failed > 0 ? `，失败 ${exportState.failed} 张` : ""}
+                        {pick(
+                          `Export completed: ${exportState.succeeded} succeeded${
+                            exportState.failed > 0 ? `, ${exportState.failed} failed` : ""
+                          }`,
+                          `导出完成：成功 ${exportState.succeeded} 张${
+                            exportState.failed > 0 ? `，失败 ${exportState.failed} 张` : ""
+                          }`
+                        )}
                       </span>
                     </>
                   )}
@@ -605,7 +646,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                       onClick={handleCancelExport}
                     >
                       <Square size={13} />
-                      取消
+                      {pick("Cancel", "取消")}
                     </button>
                   ) : (
                     exportState.outputDirs.length > 0 && (
@@ -615,7 +656,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                         onClick={() => openPath(exportState.outputDirs[0])}
                       >
                         <FolderOpen size={14} />
-                        打开输出目录
+                        {pick("Open Output Folder", "打开输出目录")}
                       </button>
                     )
                   )}
@@ -637,7 +678,9 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                 <div className="wm-error-list">
                   {exportState.errors.map((err, idx) => (
                     <div key={`${err.fileName}-${idx}`} className="wm-error-row">
-                      <strong>{err.fileName}</strong>：{err.reason}
+                      <strong>{err.fileName}</strong>
+                      {pick(": ", "：")}
+                      {err.reason}
                     </div>
                   ))}
                 </div>
@@ -651,7 +694,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
           {/* 1. 预设模板 */}
           <section className="card wm-panel-card">
             <div className="card-header">
-              <h2>预设模板</h2>
+              <h2>{pick("Presets", "预设模板")}</h2>
               <div className="wm-inline-actions">
                 <button
                   type="button"
@@ -659,16 +702,16 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   onClick={() => setSavingPreset((v) => !v)}
                 >
                   <BookmarkPlus size={14} />
-                  保存当前
+                  {pick("Save Current", "保存当前")}
                 </button>
                 <button
                   type="button"
                   className="btn-link"
                   onClick={handleResetConfig}
-                  title="恢复默认水印参数"
+                  title={pick("Reset to default watermark settings", "恢复默认水印参数")}
                 >
                   <RotateCcw size={13} />
-                  重置
+                  {pick("Reset", "重置")}
                 </button>
               </div>
             </div>
@@ -677,7 +720,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
               <div className="wm-save-preset-row">
                 <input
                   type="text"
-                  placeholder="输入预设名称，如：小红书图注"
+                  placeholder={pick("Preset name, e.g. Social Post", "输入预设名称，如：小红书图注")}
                   value={newPresetName}
                   onChange={(e) => setNewPresetName(e.target.value)}
                   onKeyDown={(e) => {
@@ -692,7 +735,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   onClick={handleConfirmSavePreset}
                   disabled={!newPresetName.trim()}
                 >
-                  保存
+                  {pick("Save", "保存")}
                 </button>
               </div>
             )}
@@ -716,7 +759,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                       <button
                         type="button"
                         className="wm-preset-del"
-                        title="删除自定义预设"
+                        title={pick("Delete custom preset", "删除自定义预设")}
                         onClick={() => handleDeleteCustomPreset(preset.id)}
                       >
                         <X size={12} />
@@ -731,15 +774,18 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
           {/* 2. 水印文案与字体 */}
           <section className="card wm-panel-card">
             <div className="card-header">
-              <h2>文案与字体</h2>
+              <h2>{pick("Text & Font", "文案与字体")}</h2>
             </div>
 
             <label className="field-block">
-              <span>水印文字（支持换行）</span>
+              <span>{pick("Watermark Text (multi-line supported)", "水印文字（支持换行）")}</span>
               <textarea
                 className="wm-textarea"
                 rows={2}
-                placeholder="输入水印内容，回车可添加多行..."
+                placeholder={pick(
+                  "Enter watermark text, press Enter for new lines...",
+                  "输入水印内容，回车可添加多行..."
+                )}
                 value={config.text}
                 onChange={(e) => updateConfig("text", e.target.value)}
               />
@@ -747,24 +793,24 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
 
             <div className="wm-two-col">
               <label className="field-block">
-                <span>字体预设</span>
+                <span>{pick("Font Preset", "字体预设")}</span>
                 <select
                   value={config.fontFamily}
                   onChange={(e) => updateConfig("fontFamily", e.target.value)}
                 >
                   {FONT_OPTIONS.map((opt) => (
-                    <option key={opt.label} value={opt.value}>
-                      {opt.label}
+                    <option key={opt.value} value={opt.value}>
+                      {locale === "zh-CN" ? opt.label : opt.labelEn}
                     </option>
                   ))}
                 </select>
               </label>
 
               <label className="field-block">
-                <span>自定义本机字体名（可选）</span>
+                <span>{pick("Custom Local Font (optional)", "自定义本机字体名（可选）")}</span>
                 <input
                   type="text"
-                  placeholder="如：FZShuSong-Z01"
+                  placeholder={pick("e.g. Inter or Arial", "如：FZShuSong-Z01")}
                   value={config.customFontFamily}
                   onChange={(e) => updateConfig("customFontFamily", e.target.value)}
                 />
@@ -782,10 +828,10 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                       config.fontWeight === "bold" ? "normal" : "bold"
                     )
                   }
-                  title="加粗"
+                  title={pick("Bold", "加粗")}
                 >
                   <Bold size={14} />
-                  加粗
+                  {pick("Bold", "加粗")}
                 </button>
                 <button
                   type="button"
@@ -796,15 +842,20 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                       config.fontStyle === "italic" ? "normal" : "italic"
                     )
                   }
-                  title="斜体"
+                  title={pick("Italic", "斜体")}
                 >
                   <Italic size={14} />
-                  斜体
+                  {pick("Italic", "斜体")}
                 </button>
               </div>
 
               <label className="wm-slider-inline">
-                <span>行距 {config.lineHeight.toFixed(2)}</span>
+                <span>
+                  {pick(
+                    `Line Height ${config.lineHeight.toFixed(2)}`,
+                    `行距 ${config.lineHeight.toFixed(2)}`
+                  )}
+                </span>
                 <input
                   type="range"
                   min={0.9}
@@ -820,21 +871,21 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
           {/* 3. 尺寸、色彩与效果 */}
           <section className="card wm-panel-card">
             <div className="card-header">
-              <h2>尺寸、色彩与可读性</h2>
+              <h2>{pick("Size, Color & Effects", "尺寸、色彩与可读性")}</h2>
               <div className="wm-segmented-sm">
                 <button
                   type="button"
                   className={config.sizeMode === "relative" ? "active" : ""}
                   onClick={() => updateConfig("sizeMode", "relative")}
                 >
-                  自适应比例
+                  {pick("Relative", "自适应比例")}
                 </button>
                 <button
                   type="button"
                   className={config.sizeMode === "fixed" ? "active" : ""}
                   onClick={() => updateConfig("sizeMode", "fixed")}
                 >
-                  固定像素
+                  {pick("Fixed px", "固定像素")}
                 </button>
               </div>
             </div>
@@ -842,7 +893,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             {config.sizeMode === "relative" ? (
               <label className="wm-slider-field">
                 <div className="wm-slider-label">
-                  <span>相对字号（占图片短边）</span>
+                  <span>{pick("Relative Size (% of short side)", "相对字号（占图片短边）")}</span>
                   <strong>{config.relativeSize.toFixed(1)}%</strong>
                 </div>
                 <input
@@ -857,7 +908,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             ) : (
               <label className="wm-slider-field">
                 <div className="wm-slider-label">
-                  <span>固定字号</span>
+                  <span>{pick("Fixed Font Size", "固定字号")}</span>
                   <strong>{config.fixedSize} px</strong>
                 </div>
                 <input
@@ -873,7 +924,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
 
             <div className="wm-color-row">
               <label className="wm-color-picker">
-                <span>颜色</span>
+                <span>{pick("Color", "颜色")}</span>
                 <input
                   type="color"
                   value={config.color}
@@ -891,7 +942,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                       config.color.toLowerCase() === swatch.value ? "active" : ""
                     }`}
                     style={{ backgroundColor: swatch.value }}
-                    title={swatch.label}
+                    title={locale === "zh-CN" ? swatch.label : swatch.labelEn}
                     onClick={() => updateConfig("color", swatch.value)}
                   />
                 ))}
@@ -901,7 +952,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             <div className="wm-two-col">
               <label className="wm-slider-field">
                 <div className="wm-slider-label">
-                  <span>透明度</span>
+                  <span>{pick("Transparency", "透明度")}</span>
                   <strong>{Math.round((1 - config.opacity) * 100)}%</strong>
                 </div>
                 <input
@@ -921,7 +972,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
 
               <label className="wm-slider-field">
                 <div className="wm-slider-label">
-                  <span>旋转角度</span>
+                  <span>{pick("Rotation", "旋转角度")}</span>
                   <strong>{config.rotation}°</strong>
                 </div>
                 <input
@@ -943,12 +994,12 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   checked={config.shadowEnabled}
                   onChange={(e) => updateConfig("shadowEnabled", e.target.checked)}
                 />
-                启用文字阴影
+                {pick("Enable Text Shadow", "启用文字阴影")}
               </label>
               {config.shadowEnabled && (
                 <div className="wm-effect-grid">
                   <label className="wm-color-mini">
-                    <span>色</span>
+                    <span>{pick("Color", "色")}</span>
                     <input
                       type="color"
                       value={config.shadowColor}
@@ -956,7 +1007,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     />
                   </label>
                   <label className="wm-slider-mini">
-                    <span>模糊 {config.shadowBlur}</span>
+                    <span>{pick(`Blur ${config.shadowBlur}`, `模糊 ${config.shadowBlur}`)}</span>
                     <input
                       type="range"
                       min={0}
@@ -967,7 +1018,9 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     />
                   </label>
                   <label className="wm-slider-mini">
-                    <span>偏移X {config.shadowOffsetX}</span>
+                    <span>
+                      {pick(`Offset X ${config.shadowOffsetX}`, `偏移X ${config.shadowOffsetX}`)}
+                    </span>
                     <input
                       type="range"
                       min={-12}
@@ -980,7 +1033,9 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     />
                   </label>
                   <label className="wm-slider-mini">
-                    <span>偏移Y {config.shadowOffsetY}</span>
+                    <span>
+                      {pick(`Offset Y ${config.shadowOffsetY}`, `偏移Y ${config.shadowOffsetY}`)}
+                    </span>
                     <input
                       type="range"
                       min={-12}
@@ -1004,12 +1059,12 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   checked={config.strokeEnabled}
                   onChange={(e) => updateConfig("strokeEnabled", e.target.checked)}
                 />
-                启用文字描边
+                {pick("Enable Text Stroke", "启用文字描边")}
               </label>
               {config.strokeEnabled && (
                 <div className="wm-effect-grid wm-effect-grid-2">
                   <label className="wm-color-mini">
-                    <span>描边色</span>
+                    <span>{pick("Stroke Color", "描边色")}</span>
                     <input
                       type="color"
                       value={config.strokeColor}
@@ -1017,7 +1072,9 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     />
                   </label>
                   <label className="wm-slider-mini">
-                    <span>粗细 {config.strokeWidth}</span>
+                    <span>
+                      {pick(`Width ${config.strokeWidth}`, `粗细 ${config.strokeWidth}`)}
+                    </span>
                     <input
                       type="range"
                       min={0.5}
@@ -1035,7 +1092,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
           {/* 4. 排布与位置 */}
           <section className="card wm-panel-card">
             <div className="card-header">
-              <h2>排布方式</h2>
+              <h2>{pick("Layout", "排布方式")}</h2>
               <div className="wm-segmented-sm">
                 <button
                   type="button"
@@ -1043,7 +1100,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   onClick={() => updateConfig("layoutMode", "single")}
                 >
                   <Grid2x2 size={13} />
-                  单点定位
+                  {pick("Single", "单点定位")}
                 </button>
                 <button
                   type="button"
@@ -1051,14 +1108,18 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   onClick={() => updateConfig("layoutMode", "tile")}
                 >
                   <LayoutGrid size={13} />
-                  全屏平铺
+                  {pick("Tile", "全屏平铺")}
                 </button>
               </div>
             </div>
 
             {config.layoutMode === "single" ? (
               <div className="wm-single-layout-body">
-                <div className="wm-anchor-grid" role="group" aria-label="九宫格位置">
+                <div
+                  className="wm-anchor-grid"
+                  role="group"
+                  aria-label={pick("9-grid anchor position", "九宫格位置")}
+                >
                   {ANCHOR_ITEMS.map((item) => {
                     const active =
                       !config.customPosition && config.anchor === item.value;
@@ -1069,7 +1130,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                         className={`wm-anchor-btn ${active ? "active" : ""}`}
                         onClick={() => handleSelectAnchor(item.value)}
                       >
-                        {item.label}
+                        {locale === "zh-CN" ? item.label : item.labelEn}
                       </button>
                     );
                   })}
@@ -1078,7 +1139,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                 <div className="wm-margin-sliders">
                   <label className="wm-slider-field">
                     <div className="wm-slider-label">
-                      <span>水平边距</span>
+                      <span>{pick("Horizontal Margin", "水平边距")}</span>
                       <strong>{config.marginX}%</strong>
                     </div>
                     <input
@@ -1099,7 +1160,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
 
                   <label className="wm-slider-field">
                     <div className="wm-slider-label">
-                      <span>垂直边距</span>
+                      <span>{pick("Vertical Margin", "垂直边距")}</span>
                       <strong>{config.marginY}%</strong>
                     </div>
                     <input
@@ -1124,7 +1185,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                 <div className="wm-two-col">
                   <label className="wm-slider-field">
                     <div className="wm-slider-label">
-                      <span>水平间距</span>
+                      <span>{pick("Horizontal Gap", "水平间距")}</span>
                       <strong>{config.tileGapX.toFixed(1)}×</strong>
                     </div>
                     <input
@@ -1139,7 +1200,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
 
                   <label className="wm-slider-field">
                     <div className="wm-slider-label">
-                      <span>垂直间距</span>
+                      <span>{pick("Vertical Gap", "垂直间距")}</span>
                       <strong>{config.tileGapY.toFixed(1)}×</strong>
                     </div>
                     <input
@@ -1159,7 +1220,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     checked={config.tileStagger}
                     onChange={(e) => updateConfig("tileStagger", e.target.checked)}
                   />
-                  奇数行交错排布（更均匀美观）
+                  {pick("Stagger odd rows (more balanced look)", "奇数行交错排布（更均匀美观）")}
                 </label>
               </div>
             )}
@@ -1168,15 +1229,23 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
           {/* 5. 导出设置与执行 */}
           <section className="card wm-panel-card">
             <div className="card-header">
-              <h2>导出设置</h2>
+              <h2>{pick("Export Settings", "导出设置")}</h2>
             </div>
 
             <div className="field-block">
-              <span>输出目录（留空则导出至源目录 / watermarked）</span>
+              <span>
+                {pick(
+                  "Output Directory (defaults to source folder / watermarked)",
+                  "输出目录（留空则导出至源目录 / watermarked）"
+                )}
+              </span>
               <div className="wm-dir-row">
                 <input
                   type="text"
-                  placeholder="默认：源图所在目录/watermarked"
+                  placeholder={pick(
+                    "Default: <source folder>/watermarked",
+                    "默认：源图所在目录/watermarked"
+                  )}
                   value={exportOptions.outputDir}
                   onChange={(e) =>
                     setExportOptions((prev) => ({ ...prev, outputDir: e.target.value }))
@@ -1187,14 +1256,14 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                   className="btn-secondary wm-btn-sm"
                   onClick={handleSelectOutputDir}
                 >
-                  选择
+                  {pick("Browse", "选择")}
                 </button>
               </div>
             </div>
 
             <div className="wm-two-col">
               <label className="field-block">
-                <span>文件名后缀</span>
+                <span>{pick("Filename Suffix", "文件名后缀")}</span>
                 <input
                   type="text"
                   placeholder="_watermarked"
@@ -1206,7 +1275,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
               </label>
 
               <label className="field-block">
-                <span>导出格式</span>
+                <span>{pick("Output Format", "导出格式")}</span>
                 <select
                   value={exportOptions.format}
                   onChange={(e) =>
@@ -1216,10 +1285,10 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
                     }))
                   }
                 >
-                  <option value="original">保持原格式</option>
-                  <option value="jpeg">JPG（体积小）</option>
-                  <option value="png">PNG（无损透明）</option>
-                  <option value="webp">WebP（高压缩）</option>
+                  <option value="original">{pick("Keep Original", "保持原格式")}</option>
+                  <option value="jpeg">{pick("JPG (Smaller size)", "JPG（体积小）")}</option>
+                  <option value="png">{pick("PNG (Lossless / Alpha)", "PNG（无损透明）")}</option>
+                  <option value="webp">{pick("WebP (High compression)", "WebP（高压缩）")}</option>
                 </select>
               </label>
             </div>
@@ -1227,7 +1296,7 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             {showQualitySlider && (
               <label className="wm-slider-field">
                 <div className="wm-slider-label">
-                  <span>JPG / WebP 压缩画质</span>
+                  <span>{pick("JPG / WebP Quality", "JPG / WebP 压缩画质")}</span>
                   <strong>{Math.round(exportOptions.quality * 100)}%</strong>
                 </div>
                 <input
@@ -1254,10 +1323,16 @@ export function ImageWatermarkTool({ isActive }: ImageWatermarkToolProps) {
             >
               <Play size={16} />
               {exportState.running
-                ? `正在导出 (${exportState.current}/${exportState.total})...`
+                ? pick(
+                    `Exporting (${exportState.current}/${exportState.total})...`,
+                    `正在导出 (${exportState.current}/${exportState.total})...`
+                  )
                 : images.length > 0
-                  ? `开始批量导出（${images.length} 张）`
-                  : "请先导入图片"}
+                  ? pick(
+                      `Start Batch Export (${images.length} image${images.length > 1 ? "s" : ""})`,
+                      `开始批量导出（${images.length} 张）`
+                    )
+                  : pick("Import images first", "请先导入图片")}
             </button>
           </section>
         </aside>

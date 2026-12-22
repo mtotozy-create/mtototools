@@ -8,6 +8,7 @@ import { sql } from "@codemirror/lang-sql";
 import { xml } from "@codemirror/lang-xml";
 import { yaml } from "@codemirror/lang-yaml";
 import type { Extension } from "@codemirror/state";
+import type { Locale } from "../../i18n";
 import type { TextDiffLanguage } from "../../types";
 
 export interface LanguageOption {
@@ -15,20 +16,50 @@ export interface LanguageOption {
   label: string;
 }
 
-export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  { value: "auto", label: "自动识别" },
-  { value: "plain", label: "纯文本" },
-  { value: "json", label: "JSON" },
-  { value: "javascript", label: "JavaScript" },
-  { value: "typescript", label: "TypeScript" },
-  { value: "python", label: "Python" },
-  { value: "markdown", label: "Markdown" },
-  { value: "html", label: "HTML" },
-  { value: "css", label: "CSS" },
-  { value: "yaml", label: "YAML" },
-  { value: "xml", label: "XML" },
-  { value: "sql", label: "SQL" }
+const LANGUAGE_DEFINITIONS: Array<{
+  value: TextDiffLanguage;
+  labelEn: string;
+  labelZh: string;
+}> = [
+  { value: "auto", labelEn: "Auto Detect", labelZh: "自动识别" },
+  { value: "plain", labelEn: "Plain Text", labelZh: "纯文本" },
+  { value: "json", labelEn: "JSON", labelZh: "JSON" },
+  { value: "javascript", labelEn: "JavaScript", labelZh: "JavaScript" },
+  { value: "typescript", labelEn: "TypeScript", labelZh: "TypeScript" },
+  { value: "python", labelEn: "Python", labelZh: "Python" },
+  { value: "markdown", labelEn: "Markdown", labelZh: "Markdown" },
+  { value: "html", labelEn: "HTML", labelZh: "HTML" },
+  { value: "css", labelEn: "CSS", labelZh: "CSS" },
+  { value: "yaml", labelEn: "YAML", labelZh: "YAML" },
+  { value: "xml", labelEn: "XML", labelZh: "XML" },
+  { value: "sql", labelEn: "SQL", labelZh: "SQL" }
 ];
+
+export const LANGUAGE_OPTIONS: LanguageOption[] = LANGUAGE_DEFINITIONS.map((item) => ({
+  value: item.value,
+  label: item.labelEn
+}));
+
+/**
+ * 按当前语言环境获取语法高亮语言选项列表
+ */
+export function getLanguageOptions(locale: Locale): LanguageOption[] {
+  return LANGUAGE_DEFINITIONS.map((item) => ({
+    value: item.value,
+    label: locale === "zh-CN" ? item.labelZh : item.labelEn
+  }));
+}
+
+/**
+ * 按当前语言环境获取指定语言的展示名称
+ */
+export function getLanguageLabel(value: TextDiffLanguage, locale: Locale): string {
+  const matched = LANGUAGE_DEFINITIONS.find((item) => item.value === value);
+  if (!matched) {
+    return locale === "zh-CN" ? "纯文本" : "Plain Text";
+  }
+  return locale === "zh-CN" ? matched.labelZh : matched.labelEn;
+}
 
 const EXTENSION_LANGUAGE_MAP: Record<string, Exclude<TextDiffLanguage, "auto">> = {
   json: "json",

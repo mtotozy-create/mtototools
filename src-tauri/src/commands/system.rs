@@ -24,7 +24,7 @@ pub fn update_settings(settings: Value) -> Result<Value, String> {
 pub fn open_path(path: String) -> Result<(), String> {
     let target = Path::new(&path);
     if !target.exists() {
-        return Err(format!("路径不存在: {path}"));
+        return Err(format!("Path does not exist: {path}"));
     }
 
     #[cfg(target_os = "windows")]
@@ -32,7 +32,7 @@ pub fn open_path(path: String) -> Result<(), String> {
         Command::new("cmd")
             .args(["/C", "start", "", &path])
             .spawn()
-            .map_err(|error| format!("打开路径失败: {error}"))?;
+            .map_err(|error| format!("Failed to open path: {error}"))?;
     }
 
     #[cfg(target_os = "macos")]
@@ -40,7 +40,7 @@ pub fn open_path(path: String) -> Result<(), String> {
         Command::new("open")
             .arg(&path)
             .spawn()
-            .map_err(|error| format!("打开路径失败: {error}"))?;
+            .map_err(|error| format!("Failed to open path: {error}"))?;
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -48,7 +48,7 @@ pub fn open_path(path: String) -> Result<(), String> {
         Command::new("xdg-open")
             .arg(&path)
             .spawn()
-            .map_err(|error| format!("打开路径失败: {error}"))?;
+            .map_err(|error| format!("Failed to open path: {error}"))?;
     }
 
     Ok(())

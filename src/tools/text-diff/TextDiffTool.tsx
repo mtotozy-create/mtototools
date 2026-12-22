@@ -21,6 +21,7 @@ import {
   WrapText,
   X
 } from "lucide-react";
+import { useI18n } from "../../i18n";
 import { readTextFile, writeTextFile } from "../../lib/api";
 import type { TextDiffLanguage, TextDiffViewMode } from "../../types";
 import {
@@ -33,7 +34,11 @@ import {
   formatFileSize,
   generateUnifiedPatch
 } from "./diffUtils";
-import { LANGUAGE_OPTIONS, resolveEffectiveLanguage } from "./languageSupport";
+import {
+  getLanguageLabel,
+  getLanguageOptions,
+  resolveEffectiveLanguage
+} from "./languageSupport";
 
 interface TextDiffToolProps {
   /** 当前工具页是否处于可见激活状态（用于控制窗口级文件拖拽响应） */
@@ -53,10 +58,10 @@ interface PaneFileMeta {
 
 type DiffSide = "left" | "right";
 
-function createEmptyMeta(defaultName: string): PaneFileMeta {
+function createEmptyMeta(): PaneFileMeta {
   return {
     path: null,
-    name: defaultName,
+    name: "",
     extension: "",
     encoding: "UTF-8",
     lineEnding: "LF",
@@ -72,14 +77,11 @@ function createEmptyMeta(defaultName: string): PaneFileMeta {
  * - 支持本地文本文件读取（≤10MB、二进制拦截、UTF-8/GBK 识别）、保存回原文件与另存为
  */
 export function TextDiffTool({ isActive }: TextDiffToolProps) {
+  const { pick, locale } = useI18n();
   const [leftText, setLeftText] = useState("");
   const [rightText, setRightText] = useState("");
-  const [leftMeta, setLeftMeta] = useState<PaneFileMeta>(() =>
-    createEmptyMeta("左侧文本（原始）")
-  );
-  const [rightMeta, setRightMeta] = useState<PaneFileMeta>(() =>
-    createEmptyMeta("右侧文本（修改后）")
-  );
+  const [leftMeta, setLeftMeta] = useState<PaneFileMeta>(createEmptyMeta);
+  const [rightMeta, setRightMeta] = useState<PaneFileMeta>(createEmptyMeta);
 
   // 仅当外部动作（打开文件、交换、清空）替换文本时递增，驱动 CodeMirror 同步文档
   const [externalSyncVersion, setExternalSyncVersion] = useState(0);
@@ -128,6 +130,10 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
     () => resolveEffectiveLanguage(language, leftMeta.extension, rightMeta.extension),
     [language, leftMeta.extension, rightMeta.extension]
   );
+
+  const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
+  const leftDisplayName = leftMeta.name || pick("Left Text (Original)", "左侧文本（原始）");
+  const rightDisplayName = rightMeta.name || pick("Right Text (Modified)", "右侧文本（修改后）");
 
   const diffStats = useMemo(
     () =>
@@ -196,12 +202,17 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
           setRightMeta(meta);
         }
         setExternalSyncVersion((v) => v + 1);
-        showToast(`已载入${side === "left" ? "左侧" : "右侧"}：${result.name}`);
+        showToast(
+          pick(
+            `Loaded into ${side === "left" ? "left" : "right"}: ${result.name}`,
+            `已载入${side === "left" ? "左侧" : "右侧"}：${result.name}`
+          )
+        );
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
       }
     },
-    [showToast]
+    [showToast, pick]
   );
 
   const handleOpenFileDialog = useCallback(
@@ -210,7 +221,10 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
         const selected = await open({
           multiple: false,
           directory: false,
-          title: side === "left" ? "选择左侧（原始）文本文件" : "选择右侧（修改后）文本文件"
+          title:
+            side === "left"
+              ? pick("Select Left (Original) Text File", "选择左侧（原始）文本文件")
+              : pick("Select Right (Modified) Text File", "选择右侧（修改后）文本文件")
         });
         if (typeof selected === "string" && selected) {
           await loadFileIntoSide(side, selected);
@@ -219,7 +233,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
       }
     },
-    [loadFileIntoSide]
+    [loadFileIntoSide, pick]
   );
 
   /**
@@ -256,12 +270,12 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
         } else {
           setRightMeta(updatedMeta);
         }
-        showToast(`已保存：${saved.name}`);
+        showToast(pick(`Saved: ${saved.name}`, `已保存：${saved.name}`));
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
       }
     },
-    [leftMeta, rightMeta, leftText, rightText, showToast]
+    [leftMeta, rightMeta, leftText, rightText, showToast, pick]
   );
 
   /**
@@ -275,7 +289,10 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
       try {
         setErrorMessage(null);
         const targetPath = await save({
-          title: side === "left" ? "左侧文本另存为" : "右侧文本另存为",
+          title:
+            side === "left"
+              ? pick("Save Left Text As", "左侧文本另存为")
+              : pick("Save Right Text As", "右侧文本另存为"),
           defaultPath: meta.path ?? `${side === "left" ? "left" : "right"}.txt`
         });
         if (!targetPath) {
@@ -308,12 +325,12 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
         } else {
           setRightMeta(updatedMeta);
         }
-        showToast(`已另存为：${saved.name}`);
+        showToast(pick(`Saved as: ${saved.name}`, `已另存为：${saved.name}`));
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
       }
     },
-    [leftMeta, rightMeta, leftText, rightText, showToast]
+    [leftMeta, rightMeta, leftText, rightText, showToast, pick]
   );
 
   const handleCopySide = useCallback(
@@ -321,19 +338,29 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
       const content = side === "left" ? leftText : rightText;
       try {
         await navigator.clipboard.writeText(content);
-        showToast(`已复制${side === "left" ? "左侧" : "右侧"}全文`);
+        showToast(
+          pick(
+            `Copied ${side === "left" ? "left" : "right"} text`,
+            `已复制${side === "left" ? "左侧" : "右侧"}全文`
+          )
+        );
       } catch {
-        setErrorMessage("写入剪贴板失败，请检查系统剪贴板权限");
+        setErrorMessage(
+          pick(
+            "Failed to write to clipboard, please check system clipboard permissions",
+            "写入剪贴板失败，请检查系统剪贴板权限"
+          )
+        );
       }
     },
-    [leftText, rightText, showToast]
+    [leftText, rightText, showToast, pick]
   );
 
   const handleCopyUnifiedPatch = useCallback(async () => {
     try {
       const patch = generateUnifiedPatch({
-        leftLabel: leftMeta.path ?? leftMeta.name,
-        rightLabel: rightMeta.path ?? rightMeta.name,
+        leftLabel: leftMeta.path ?? leftDisplayName,
+        rightLabel: rightMeta.path ?? rightDisplayName,
         leftText,
         rightText,
         leftLineEnding: leftMeta.lineEnding,
@@ -346,16 +373,21 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
         }
       });
       await navigator.clipboard.writeText(patch);
-      showToast("已复制标准 Unified Diff (.patch)");
+      showToast(pick("Copied standard Unified Diff (.patch)", "已复制标准 Unified Diff (.patch)"));
     } catch {
-      setErrorMessage("复制 Unified Diff 失败，请检查剪贴板权限");
+      setErrorMessage(
+        pick(
+          "Failed to copy Unified Diff, please check clipboard permissions",
+          "复制 Unified Diff 失败，请检查剪贴板权限"
+        )
+      );
     }
   }, [
     leftMeta.path,
-    leftMeta.name,
+    leftDisplayName,
     leftMeta.lineEnding,
     rightMeta.path,
-    rightMeta.name,
+    rightDisplayName,
     rightMeta.lineEnding,
     leftText,
     rightText,
@@ -363,7 +395,8 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
     ignoreBlankLines,
     ignoreCase,
     ignoreLineEndings,
-    showToast
+    showToast,
+    pick
   ]);
 
   const handleSwapSides = useCallback(() => {
@@ -372,32 +405,29 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
     setLeftMeta(rightMeta);
     setRightMeta(leftMeta);
     setExternalSyncVersion((v) => v + 1);
-    showToast("已交换左右内容");
-  }, [leftText, rightText, leftMeta, rightMeta, showToast]);
+    showToast(pick("Swapped left and right panes", "已交换左右内容"));
+  }, [leftText, rightText, leftMeta, rightMeta, showToast, pick]);
 
-  const handleClearSide = useCallback(
-    (side: DiffSide) => {
-      if (side === "left") {
-        setLeftText("");
-        setLeftMeta(createEmptyMeta("左侧文本（原始）"));
-      } else {
-        setRightText("");
-        setRightMeta(createEmptyMeta("右侧文本（修改后）"));
-      }
-      setExternalSyncVersion((v) => v + 1);
-    },
-    []
-  );
+  const handleClearSide = useCallback((side: DiffSide) => {
+    if (side === "left") {
+      setLeftText("");
+      setLeftMeta(createEmptyMeta());
+    } else {
+      setRightText("");
+      setRightMeta(createEmptyMeta());
+    }
+    setExternalSyncVersion((v) => v + 1);
+  }, []);
 
   const handleClearAll = useCallback(() => {
     setLeftText("");
     setRightText("");
-    setLeftMeta(createEmptyMeta("左侧文本（原始）"));
-    setRightMeta(createEmptyMeta("右侧文本（修改后）"));
+    setLeftMeta(createEmptyMeta());
+    setRightMeta(createEmptyMeta());
     setErrorMessage(null);
     setExternalSyncVersion((v) => v + 1);
-    showToast("已清空双栏内容");
-  }, [showToast]);
+    showToast(pick("Cleared both panes", "已清空双栏内容"));
+  }, [showToast, pick]);
 
   // 监听 Tauri 窗口级文件拖拽事件：仅在当前工具页激活时响应
   useEffect(() => {
@@ -470,14 +500,17 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
     <div className="tool-page text-diff-page">
       <header className="tool-header">
         <div>
-          <h1 className="tool-title">文本差异比对</h1>
+          <h1 className="tool-title">{pick("Text Diff", "文本差异比对")}</h1>
           <p className="tool-subtitle">
-            支持双栏原位编辑、实时字符级高亮、块级采纳合并，以及本地 UTF-8 / GBK 文件读写与 Unified Diff 复制
+            {pick(
+              "Side-by-side inline editing, real-time character-level diffing, hunk merging, local UTF-8/GBK file I/O, and Unified Diff copy.",
+              "支持双栏原位编辑、实时字符级高亮、块级采纳合并，以及本地 UTF-8 / GBK 文件读写与 Unified Diff 复制"
+            )}
           </p>
         </div>
 
         <div className="text-diff-header-actions">
-          <div className="segmented-control" role="tablist" aria-label="视图模式">
+          <div className="segmented-control" role="tablist" aria-label={pick("View mode", "视图模式")}>
             <button
               type="button"
               role="tab"
@@ -486,7 +519,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
               onClick={() => setViewMode("split")}
             >
               <Columns2 size={14} />
-              <span>并排视图</span>
+              <span>{pick("Split View", "并排视图")}</span>
             </button>
             <button
               type="button"
@@ -496,7 +529,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
               onClick={() => setViewMode("unified")}
             >
               <Rows2 size={14} />
-              <span>行内视图</span>
+              <span>{pick("Unified View", "行内视图")}</span>
             </button>
           </div>
 
@@ -504,48 +537,51 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             type="button"
             className="btn btn-secondary"
             onClick={handleSwapSides}
-            title="交换左右两侧文本与文件关联"
+            title={pick("Swap left and right text and file bindings", "交换左右两侧文本与文件关联")}
           >
             <ArrowLeftRight size={15} />
-            <span>左右交换</span>
+            <span>{pick("Swap", "左右交换")}</span>
           </button>
 
           <button
             type="button"
             className="btn btn-secondary"
             onClick={handleCopyUnifiedPatch}
-            title="复制标准 Unified Diff (.patch) 文本"
+            title={pick("Copy standard Unified Diff (.patch) text", "复制标准 Unified Diff (.patch) 文本")}
           >
             <Copy size={15} />
-            <span>复制 Patch</span>
+            <span>{pick("Copy Patch", "复制 Patch")}</span>
           </button>
 
           <button
             type="button"
             className="btn btn-ghost"
             onClick={handleClearAll}
-            title="清空左右两侧内容"
+            title={pick("Clear both left and right panes", "清空左右两侧内容")}
           >
             <Trash2 size={15} />
-            <span>清空</span>
+            <span>{pick("Clear", "清空")}</span>
           </button>
         </div>
       </header>
 
       {/* 比对选项与差异统计导航条 */}
-      <section className="text-diff-toolbar" aria-label="比对规则与差异导航">
+      <section className="text-diff-toolbar" aria-label={pick("Diff rules and navigation", "比对规则与差异导航")}>
         <div className="text-diff-toolbar-left">
-          <label className="text-diff-select-wrap" title="语法高亮语言">
+          <label className="text-diff-select-wrap" title={pick("Syntax highlight language", "语法高亮语言")}>
             <FileCode2 size={14} />
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value as TextDiffLanguage)}
-              aria-label="语法高亮语言"
+              aria-label={pick("Syntax highlight language", "语法高亮语言")}
             >
-              {LANGUAGE_OPTIONS.map((opt) => (
+              {languageOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.value === "auto"
-                    ? `自动 (${LANGUAGE_OPTIONS.find((item) => item.value === effectiveLanguage)?.label ?? "纯文本"})`
+                    ? pick(
+                        `Auto (${getLanguageLabel(effectiveLanguage, locale)})`,
+                        `自动 (${getLanguageLabel(effectiveLanguage, locale)})`
+                      )
                     : opt.label}
                 </option>
               ))}
@@ -559,9 +595,13 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
               onClick={() =>
                 setRevertDirection((prev) => (prev === "a-to-b" ? "b-to-a" : "a-to-b"))
               }
-              title="切换中间差异块采纳箭头的方向"
+              title={pick("Toggle hunk merge arrow direction", "切换中间差异块采纳箭头的方向")}
             >
-              <span>采纳方向：{revertDirection === "a-to-b" ? "左 → 右" : "右 → 左"}</span>
+              <span>
+                {revertDirection === "a-to-b"
+                  ? pick("Merge: Left → Right", "采纳方向：左 → 右")
+                  : pick("Merge: Right → Left", "采纳方向：右 → 左")}
+              </span>
             </button>
           )}
 
@@ -569,18 +609,18 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             type="button"
             className={`diff-toggle-chip ${ignoreWhitespace ? "active" : ""}`}
             onClick={() => setIgnoreWhitespace((v) => !v)}
-            title="忽略行内空格与 Tab 缩进差异"
+            title={pick("Ignore inline space and Tab indentation differences", "忽略行内空格与 Tab 缩进差异")}
           >
-            忽略空白
+            {pick("Ignore Whitespace", "忽略空白")}
           </button>
 
           <button
             type="button"
             className={`diff-toggle-chip ${ignoreBlankLines ? "active" : ""}`}
             onClick={() => setIgnoreBlankLines((v) => !v)}
-            title="忽略纯空行的增删差异"
+            title={pick("Ignore added or removed blank lines", "忽略纯空行的增删差异")}
           >
-            忽略空行
+            {pick("Ignore Blank Lines", "忽略空行")}
           </button>
 
           <button
@@ -588,7 +628,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             className={`diff-toggle-chip ${ignoreCase ? "active" : ""}`}
             onClick={() => setIgnoreCase((v) => !v)}
           >
-            忽略大小写
+            {pick("Ignore Case", "忽略大小写")}
           </button>
 
           <button
@@ -596,26 +636,26 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             className={`diff-toggle-chip ${ignoreLineEndings ? "active" : ""}`}
             onClick={() => setIgnoreLineEndings((v) => !v)}
           >
-            忽略换行符
+            {pick("Ignore Line Endings", "忽略换行符")}
           </button>
 
           <button
             type="button"
             className={`diff-toggle-chip ${showWhitespace ? "active" : ""}`}
             onClick={() => setShowWhitespace((v) => !v)}
-            title="可视化显示空格与 Tab 符号，便于辨别缩进差异"
+            title={pick("Visualize spaces and Tabs to spot indentation differences", "可视化显示空格与 Tab 符号，便于辨别缩进差异")}
           >
-            显示空白
+            {pick("Show Whitespace", "显示空白")}
           </button>
 
           <button
             type="button"
             className={`diff-toggle-chip ${collapseUnchanged ? "active" : ""}`}
             onClick={() => setCollapseUnchanged((v) => !v)}
-            title="折叠未变更上下文行，仅聚焦差异区域"
+            title={pick("Collapse unchanged context lines to focus on diffs", "折叠未变更上下文行，仅聚焦差异区域")}
           >
             <FoldVertical size={13} />
-            <span>仅看差异</span>
+            <span>{pick("Diff Only", "仅看差异")}</span>
           </button>
 
           <button
@@ -624,7 +664,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             onClick={() => setWordWrap((v) => !v)}
           >
             <WrapText size={13} />
-            <span>自动换行</span>
+            <span>{pick("Word Wrap", "自动换行")}</span>
           </button>
         </div>
 
@@ -632,11 +672,13 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
           {diffStats.isIdentical ? (
             <span className="diff-stat-pill identical">
               <CheckCircle2 size={14} />
-              <span>内容完全一致</span>
+              <span>{pick("Identical", "内容完全一致")}</span>
             </span>
           ) : (
             <div className="diff-stat-group">
-              <span className="diff-stat-pill chunks">{diffStats.chunkCount} 处差异</span>
+              <span className="diff-stat-pill chunks">
+                {pick(`${diffStats.chunkCount} diff(s)`, `${diffStats.chunkCount} 处差异`)}
+              </span>
               <span className="diff-stat-pill added">+{diffStats.addedLines}</span>
               <span className="diff-stat-pill removed">-{diffStats.removedLines}</span>
             </div>
@@ -644,7 +686,10 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
 
           {onlyLineEndingDiffers && (
             <span className="diff-stat-pill warn">
-              仅换行符不同（左 {leftMeta.lineEnding} / 右 {rightMeta.lineEnding}）
+              {pick(
+                `Line endings only (Left ${leftMeta.lineEnding} / Right ${rightMeta.lineEnding})`,
+                `仅换行符不同（左 ${leftMeta.lineEnding} / 右 ${rightMeta.lineEnding}）`
+              )}
             </span>
           )}
 
@@ -654,7 +699,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
               className="btn-icon"
               onClick={() => editorRef.current?.goToPrevDiff()}
               disabled={diffStats.isIdentical}
-              title="跳转到上一处差异"
+              title={pick("Previous difference", "跳转到上一处差异")}
             >
               <ArrowUp size={15} />
             </button>
@@ -663,7 +708,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
               className="btn-icon"
               onClick={() => editorRef.current?.goToNextDiff()}
               disabled={diffStats.isIdentical}
-              title="跳转到下一处差异"
+              title={pick("Next difference", "跳转到下一处差异")}
             >
               <ArrowDown size={15} />
             </button>
@@ -679,7 +724,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             type="button"
             className="text-diff-banner-close"
             onClick={() => setErrorMessage(null)}
-            aria-label="关闭提示"
+            aria-label={pick("Dismiss", "关闭提示")}
           >
             <X size={14} />
           </button>
@@ -699,13 +744,17 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
           {/* 左侧文件栏头 */}
           <div className="text-diff-pane-header">
             <div className="text-diff-pane-info">
-              <span className="pane-role-tag left">原始 / 左</span>
+              <span className="pane-role-tag left">{pick("Original / Left", "原始 / 左")}</span>
               <span
                 className="pane-file-name"
-                title={leftMeta.path ?? leftMeta.name}
+                title={leftMeta.path ?? leftDisplayName}
               >
-                {leftMeta.name}
-                {leftDirty && <span className="pane-dirty-dot" title="有未保存的修改">*</span>}
+                {leftDisplayName}
+                {leftDirty && (
+                  <span className="pane-dirty-dot" title={pick("Unsaved changes", "有未保存的修改")}>
+                    *
+                  </span>
+                )}
               </span>
               <span className="pane-meta-badge">{leftMeta.encoding}</span>
               <span className="pane-meta-badge">{leftMeta.lineEnding}</span>
@@ -718,16 +767,16 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleOpenFileDialog("left")}
-                title="打开本地文件到左侧"
+                title={pick("Open local file into left pane", "打开本地文件到左侧")}
               >
                 <FolderOpen size={13} />
-                <span>打开</span>
+                <span>{pick("Open", "打开")}</span>
               </button>
               <button
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleCopySide("left")}
-                title="复制左侧文本"
+                title={pick("Copy left text", "复制左侧文本")}
               >
                 <Copy size={13} />
               </button>
@@ -736,16 +785,20 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 className="pane-action-btn"
                 onClick={() => void handleSaveSide("left")}
                 disabled={!leftMeta.path || !leftDirty}
-                title={leftMeta.path ? "保存到原文件" : "请先打开文件或使用另存为"}
+                title={
+                  leftMeta.path
+                    ? pick("Save to original file", "保存到原文件")
+                    : pick("Open a file first or use Save As", "请先打开文件或使用另存为")
+                }
               >
                 <Save size={13} />
-                <span>保存</span>
+                <span>{pick("Save", "保存")}</span>
               </button>
               <button
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleSaveAsSide("left")}
-                title="左侧内容另存为"
+                title={pick("Save left text as...", "左侧内容另存为")}
               >
                 <FileDown size={13} />
               </button>
@@ -753,7 +806,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 type="button"
                 className="pane-action-btn"
                 onClick={() => handleClearSide("left")}
-                title="清空左侧"
+                title={pick("Clear left pane", "清空左侧")}
               >
                 <X size={13} />
               </button>
@@ -763,13 +816,17 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
           {/* 右侧文件栏头 */}
           <div className="text-diff-pane-header">
             <div className="text-diff-pane-info">
-              <span className="pane-role-tag right">目标 / 右</span>
+              <span className="pane-role-tag right">{pick("Target / Right", "目标 / 右")}</span>
               <span
                 className="pane-file-name"
-                title={rightMeta.path ?? rightMeta.name}
+                title={rightMeta.path ?? rightDisplayName}
               >
-                {rightMeta.name}
-                {rightDirty && <span className="pane-dirty-dot" title="有未保存的修改">*</span>}
+                {rightDisplayName}
+                {rightDirty && (
+                  <span className="pane-dirty-dot" title={pick("Unsaved changes", "有未保存的修改")}>
+                    *
+                  </span>
+                )}
               </span>
               <span className="pane-meta-badge">{rightMeta.encoding}</span>
               <span className="pane-meta-badge">{rightMeta.lineEnding}</span>
@@ -782,16 +839,16 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleOpenFileDialog("right")}
-                title="打开本地文件到右侧"
+                title={pick("Open local file into right pane", "打开本地文件到右侧")}
               >
                 <FolderOpen size={13} />
-                <span>打开</span>
+                <span>{pick("Open", "打开")}</span>
               </button>
               <button
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleCopySide("right")}
-                title="复制右侧文本"
+                title={pick("Copy right text", "复制右侧文本")}
               >
                 <Copy size={13} />
               </button>
@@ -800,16 +857,20 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 className="pane-action-btn"
                 onClick={() => void handleSaveSide("right")}
                 disabled={!rightMeta.path || !rightDirty}
-                title={rightMeta.path ? "保存到原文件" : "请先打开文件或使用另存为"}
+                title={
+                  rightMeta.path
+                    ? pick("Save to original file", "保存到原文件")
+                    : pick("Open a file first or use Save As", "请先打开文件或使用另存为")
+                }
               >
                 <Save size={13} />
-                <span>保存</span>
+                <span>{pick("Save", "保存")}</span>
               </button>
               <button
                 type="button"
                 className="pane-action-btn"
                 onClick={() => void handleSaveAsSide("right")}
-                title="右侧内容另存为"
+                title={pick("Save right text as...", "右侧内容另存为")}
               >
                 <FileDown size={13} />
               </button>
@@ -817,7 +878,7 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
                 type="button"
                 className="pane-action-btn"
                 onClick={() => handleClearSide("right")}
-                title="清空右侧"
+                title={pick("Clear right pane", "清空右侧")}
               >
                 <X size={13} />
               </button>
@@ -852,17 +913,22 @@ export function TextDiffTool({ isActive }: TextDiffToolProps) {
             {dragTarget === "both" ? (
               <div className="drop-zone active full">
                 <FilePlus2 size={28} />
-                <span>松开鼠标，自动将两个文件分别载入左侧与右侧</span>
+                <span>
+                  {pick(
+                    "Release to load the two files into left and right panes",
+                    "松开鼠标，自动将两个文件分别载入左侧与右侧"
+                  )}
+                </span>
               </div>
             ) : (
               <>
                 <div className={`drop-zone ${dragTarget === "left" ? "active" : ""}`}>
                   <FilePlus2 size={24} />
-                  <span>松开以载入左侧（原始）</span>
+                  <span>{pick("Release to load into Left (Original)", "松开以载入左侧（原始）")}</span>
                 </div>
                 <div className={`drop-zone ${dragTarget === "right" ? "active" : ""}`}>
                   <FilePlus2 size={24} />
-                  <span>松开以载入右侧（修改后）</span>
+                  <span>{pick("Release to load into Right (Modified)", "松开以载入右侧（修改后）")}</span>
                 </div>
               </>
             )}

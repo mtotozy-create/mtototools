@@ -1,42 +1,85 @@
 # mtototools
 
-本地桌面效率工具集，基于 **Tauri v2 + React + TypeScript + Python Worker** 构建。
+English | [简体中文](./README.zh-CN.md)
 
-## 一期工具
+A fast, local-first desktop utility suite built with **Tauri v2 + React + TypeScript + Rust + Python Worker**.
 
-### 音视频工具
-- **音频拆分 / 片段提取**：
-  - 支持三种模式：自定义多区间提取、按分割点切分、按固定时长等分
-  - 内置音频播放与轻量波形预览，支持点击波形定位、快捷键打点，并与 `HH:MM:SS.ms` 输入框双向同步
-  - 支持默认「无损快速（流拷贝）」与「精确重编码（MP3 / WAV / M4A / FLAC）」两种导出策略
+## Features
 
-### 文件管理
-- **批量重命名**：
-  - 支持文件/目录导入，组合前缀、后缀、查找替换（含正则）、序号递增、大小写规范
-  - 提供改名前后实时对照预览（含重名/非法字符告警）与一键撤销
+### Audio & Video
+- **Audio Splitter**:
+  - Three splitting modes: custom multi-range extraction, split-point slicing, and equal-duration segmentation.
+  - Built-in audio player and lightweight waveform visualization with click-to-seek, keyboard marker shortcuts, and two-way sync with `HH:MM:SS.ms` inputs.
+  - Supports lossless fast export (stream copy) and accurate re-encoding (`MP3`, `WAV`, `M4A`, `FLAC`).
 
-## 后续路线图
-- `[音视频]` 视频提取音频 / 格式互转
-- `[音视频]` 音频合并与音量标准化
-- `[文件管理]` 智能目录归类整理（按类型/年月归档，带预览与撤销）
-- `[文件管理]` 重复文件与大文件清理
-- `[图片处理]` 批量压缩、格式转换、尺寸裁剪与加水印
+### File Management
+- **Fast File Finder**:
+  - Powered by macOS Spotlight (`mdfind`) with an automatic Rust directory-scan fallback.
+  - Supports inline query filters, category/size/modified-time filtering, regex matching, QuickLook preview, reveal in Finder, move to Trash, and one-click send to Batch Rename.
+- **Folder Bookmarks**:
+  - Organize frequently used directories by color-coded categories, with pinning, notes, search, list/grid view, and path validation.
+  - Quick open in system file manager or launch directly in your preferred terminal (Terminal, iTerm2, Warp, Alacritty, Kitty, WezTerm, Ghostty, etc.).
+  - Supports single/batch folder backup (with cache-directory exclusion, live progress, cancellation, and backup history) and JSON import/export.
+- **Batch Rename**:
+  - Combine prefix, suffix, find/replace (including regex), case normalization, sequential numbering, and extension rules.
+  - Real-time before/after preview with duplicate/invalid-character detection and one-click batch undo.
+- **Text Diff**:
+  - Dual-pane side-by-side and unified diff powered by CodeMirror 6 Merge, with in-place editing, chunk-level merge, syntax highlighting, and patch copy.
+  - Supports multi-encoding detection and preservation (UTF-8, GBK, UTF-16) and line-ending handling (LF / CRLF).
 
-## 开发运行
+### Image Processing
+- **Image Watermark**:
+  - Real-time canvas preview for text watermarks supporting single-point drag positioning, 9-grid anchor alignment, and full-canvas staggered diagonal tiling.
+  - Customizable typography, opacity, rotation, drop shadow, stroke, reusable presets, and safe batch export (`Original`, `JPEG`, `PNG`, `WebP`) without overwriting source files.
+
+### System & Settings
+- **Environment Diagnostics**: Inspect Python Worker, `ffmpeg`, and `ffprobe` availability and configure custom binary paths.
+- **Bilingual UI**: English by default with instant switching to Simplified Chinese (`简体中文`).
+- **Version Management**: Unified Semantic Versioning across frontend, Tauri, and Rust manifests.
+
+## Tech Stack
+
+- **Desktop Shell & Native Commands**: Tauri v2 (Rust)
+- **Frontend UI**: React 19, TypeScript, Vite, CodeMirror 6, Lucide Icons
+- **Media & Batch Worker**: Python >= 3.10 (standard library only) + `ffmpeg` / `ffprobe`
+
+## Prerequisites
+
+- **Node.js** >= 18
+- **Rust / Cargo** (stable toolchain)
+- **Python** >= 3.10
+- **ffmpeg** and **ffprobe** (required for Audio Splitter; custom paths can be configured in *System & Settings*)
+
+## Getting Started
 
 ```bash
-# 安装前端依赖
+# Install frontend dependencies
 npm install
 
-# 启动桌面开发模式
+# Run desktop app in development mode
 npm run tauri:dev
 
-# 运行 Python 单元测试
+# Type-check and build frontend bundle
+npm run build
+
+# Build production desktop installers
+npm run tauri:build
+
+# Run Python unit tests
 pytest
 ```
 
-## 环境要求
-- Node.js >= 18
-- Rust / Cargo
-- Python >= 3.10（运行时仅依赖标准库）
-- `ffmpeg` 与 `ffprobe`（用于音视频工具，可在「系统设置」页配置自定义路径）
+## Version Management
+
+Application versions are synchronized across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` via [scripts/bump_version.py](./scripts/bump_version.py).
+
+```bash
+# Verify all version manifests are in sync
+npm run version:check
+
+# Bump version (supports patch | minor | major | explicit SemVer)
+npm run version:bump -- patch
+npm run version:bump -- 0.2.0
+```
+
+See [CHANGELOG.md](./CHANGELOG.md) for release history.

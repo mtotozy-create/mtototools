@@ -34,7 +34,7 @@ def dispatch_command(request: dict[str, Any]) -> Any:
     """根据 command 字段分发至具体工具或系统命令"""
     command = str(request.get("command") or "").strip()
     if not command:
-        raise ValueError("缺少必填字段: command")
+        raise ValueError("Missing required field: command")
 
     if command == "system_status":
         return get_system_status()
@@ -45,7 +45,7 @@ def dispatch_command(request: dict[str, Any]) -> Any:
     if command == "update_settings":
         settings = request.get("settings")
         if not isinstance(settings, dict):
-            raise ValueError("settings 必须为对象")
+            raise ValueError("settings must be an object")
         return save_settings(settings)
 
     # ---- 音视频工具：音频拆分 / 片段提取 ----
@@ -98,22 +98,22 @@ def dispatch_command(request: dict[str, Any]) -> Any:
         batch_id = request.get("batchId")
         return undo_rename(batch_id=str(batch_id) if batch_id else None)
 
-    raise ValueError(f"未知命令: {command}")
+    raise ValueError(f"Unknown command: {command}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="mtototools Python Worker")
-    parser.add_argument("--stdin", action="store_true", help="从标准输入读取 JSON 请求")
-    parser.add_argument("--request", type=str, default="", help="通过命令行参数传入 JSON 请求")
+    parser.add_argument("--stdin", action="store_true", help="Read JSON request from stdin")
+    parser.add_argument("--request", type=str, default="", help="Pass JSON request via command-line argument")
     args = parser.parse_args()
 
     try:
         raw_text = sys.stdin.read() if args.stdin else args.request
         if not raw_text.strip():
-            raise ValueError("Worker 请求体为空")
+            raise ValueError("Worker request body is empty")
         request = json.loads(raw_text)
         if not isinstance(request, dict):
-            raise ValueError("Worker 请求必须为 JSON 对象")
+            raise ValueError("Worker request must be a JSON object")
 
         result = dispatch_command(request)
         emit_result(result)

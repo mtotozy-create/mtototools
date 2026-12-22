@@ -84,7 +84,7 @@ fn decode_text_bytes(bytes: &[u8]) -> Result<(String, String), String> {
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         let rest = &bytes[3..];
         if looks_like_binary(rest) {
-            return Err("检测到该文件为二进制文件，暂不支持文本差异比对".to_string());
+            return Err("Binary file detected; text diff is not supported".to_string());
         }
         let text = String::from_utf8_lossy(rest).into_owned();
         return Ok(("UTF-8 BOM".to_string(), text));
@@ -101,7 +101,7 @@ fn decode_text_bytes(bytes: &[u8]) -> Result<(String, String), String> {
     }
 
     if looks_like_binary(bytes) {
-        return Err("检测到该文件为二进制文件，暂不支持文本差异比对".to_string());
+        return Err("Binary file detected; text diff is not supported".to_string());
     }
 
     if let Ok(utf8_str) = std::str::from_utf8(bytes) {
@@ -168,29 +168,29 @@ fn encode_text_bytes(content: &str, encoding: &str) -> Vec<u8> {
 pub fn read_text_file(path: String) -> Result<TextFileReadResult, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
-        return Err("文件路径不能为空".to_string());
+        return Err("File path cannot be empty".to_string());
     }
 
     let file_path = Path::new(trimmed);
     if !file_path.exists() {
-        return Err(format!("文件不存在: {}", trimmed));
+        return Err(format!("File does not exist: {}", trimmed));
     }
     if !file_path.is_file() {
-        return Err("仅支持读取常规文本文件，不支持直接打开目录".to_string());
+        return Err("Only regular text files are supported; directories cannot be opened".to_string());
     }
 
     let metadata =
-        fs::metadata(file_path).map_err(|err| format!("读取文件元信息失败: {}", err))?;
+        fs::metadata(file_path).map_err(|err| format!("Failed to read file metadata: {}", err))?;
     let size_bytes = metadata.len();
     if size_bytes > MAX_TEXT_FILE_BYTES {
         let size_mb = (size_bytes as f64) / (1024.0 * 1024.0);
         return Err(format!(
-            "文件体积为 {:.2} MB，超过 10 MB 安全上限，为防止界面卡顿已拦截",
+            "File size is {:.2} MB, which exceeds the 10 MB safety limit and was blocked to prevent UI lag",
             size_mb
         ));
     }
 
-    let bytes = fs::read(file_path).map_err(|err| format!("读取文件内容失败: {}", err))?;
+    let bytes = fs::read(file_path).map_err(|err| format!("Failed to read file content: {}", err))?;
     let (encoding, content) = decode_text_bytes(&bytes)?;
     let line_ending = detect_line_ending(&content);
 
@@ -225,14 +225,14 @@ pub fn write_text_file(
 ) -> Result<TextFileWriteResult, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
-        return Err("保存路径不能为空".to_string());
+        return Err("Save path cannot be empty".to_string());
     }
 
     let file_path = Path::new(trimmed);
     if let Some(parent) = file_path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             fs::create_dir_all(parent)
-                .map_err(|err| format!("创建目标目录失败: {}", err))?;
+                .map_err(|err| format!("Failed to create target directory: {}", err))?;
         }
     }
 
@@ -249,7 +249,7 @@ pub fn write_text_file(
     let encoded_bytes = encode_text_bytes(&normalized, &target_encoding);
 
     fs::write(file_path, &encoded_bytes)
-        .map_err(|err| format!("写入文件失败: {}", err))?;
+        .map_err(|err| format!("Failed to write file: {}", err))?;
 
     let name = file_path
         .file_name()

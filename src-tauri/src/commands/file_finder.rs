@@ -346,10 +346,10 @@ fn resolve_search_root(scope: &str, custom_dir: Option<&str>) -> Result<PathBuf,
             let raw = custom_dir
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| "请先选择一个自定义目录".to_string())?;
+                .ok_or_else(|| "Please select a custom directory first".to_string())?;
             let path = PathBuf::from(raw);
             if !path.is_dir() {
-                return Err(format!("指定目录不存在或不可访问: {raw}"));
+                return Err(format!("Specified directory does not exist or is not accessible: {raw}"));
             }
             Ok(path)
         }
@@ -674,7 +674,7 @@ fn run_spotlight_search(
 
     let mut child = cmd
         .spawn()
-        .map_err(|err| format!("启动 macOS Spotlight (mdfind) 失败: {err}"))?;
+        .map_err(|err| format!("Failed to start macOS Spotlight (mdfind): {err}"))?;
 
     let pid = child.id();
     if let Ok(mut guard) = state.finder_active_pid.lock() {
@@ -684,7 +684,7 @@ fn run_spotlight_search(
     let stdout = child
         .stdout
         .take()
-        .ok_or_else(|| "无法读取 Spotlight 输出流".to_string())?;
+        .ok_or_else(|| "Unable to read Spotlight output stream".to_string())?;
     let reader = BufReader::new(stdout);
 
     let candidate_cap = (limit * CANDIDATE_MULTIPLIER).min(MAX_CANDIDATE_CAP);
@@ -760,7 +760,7 @@ fn run_direct_scan_search(
             let re = RegexBuilder::new(pattern)
                 .case_insensitive(true)
                 .build()
-                .map_err(|err| format!("正则表达式无效: {err}"))?;
+                .map_err(|err| format!("Invalid regular expression: {err}"))?;
             Some(re)
         }
     } else {
@@ -940,9 +940,9 @@ pub async fn search_files(
             "spotlight"
         };
         let mut notice: Option<String> = if request.use_regex {
-            Some("已启用正则匹配，自动切换为目录直扫引擎".to_string())
+            Some("Regex mode enabled; switched to direct directory scan engine".to_string())
         } else if request.include_hidden && request.scope != "all" {
-            Some("已开启显示隐藏与开发目录，使用目录直扫引擎确保结果完整".to_string())
+            Some("Hidden and dev directories enabled; using direct scan engine for complete results".to_string())
         } else {
             None
         };
@@ -975,7 +975,7 @@ pub async fn search_files(
                     if !res.cancelled && res.items.is_empty() && request.scope == "custom" {
                         engine_name = "direct_scan";
                         notice = Some(
-                            "该目录暂无 Spotlight 索引结果，已自动回退为目录直扫".to_string(),
+                            "No Spotlight index results for this directory; fell back to direct directory scan".to_string(),
                         );
                         run_direct_scan_search(
                             &root,
@@ -993,7 +993,7 @@ pub async fn search_files(
                 }
                 Err(_) => {
                     engine_name = "direct_scan";
-                    notice = Some("Spotlight 暂不可用，已自动切换为目录直扫引擎".to_string());
+                    notice = Some("Spotlight is unavailable; switched to direct directory scan engine".to_string());
                     run_direct_scan_search(
                         &root,
                         &request,
@@ -1039,7 +1039,7 @@ pub async fn search_files(
         })
     })
     .await
-    .map_err(|err| format!("搜索任务异常中断: {err}"))?
+    .map_err(|err| format!("Search task aborted unexpectedly: {err}"))?
 }
 
 /// 在系统文件管理器（macOS Finder）中定位并高亮显示文件
@@ -1047,7 +1047,7 @@ pub async fn search_files(
 pub fn reveal_in_finder(path: String) -> Result<(), String> {
     let target = Path::new(path.trim());
     if !target.exists() {
-        return Err(format!("文件或目录不存在: {path}"));
+        return Err(format!("File or directory does not exist: {path}"));
     }
 
     #[cfg(target_os = "macos")]
@@ -1055,7 +1055,7 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
         Command::new("open")
             .args(["-R", path.trim()])
             .spawn()
-            .map_err(|err| format!("在 Finder 中定位失败: {err}"))?;
+            .map_err(|err| format!("Failed to reveal in Finder: {err}"))?;
     }
 
     #[cfg(target_os = "windows")]
@@ -1063,7 +1063,7 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
         Command::new("explorer")
             .args(["/select,", path.trim()])
             .spawn()
-            .map_err(|err| format!("在资源管理器中定位失败: {err}"))?;
+            .map_err(|err| format!("Failed to reveal in Explorer: {err}"))?;
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -1072,7 +1072,7 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
         Command::new("xdg-open")
             .arg(parent)
             .spawn()
-            .map_err(|err| format!("打开所在目录失败: {err}"))?;
+            .map_err(|err| format!("Failed to open containing folder: {err}"))?;
     }
 
     Ok(())
@@ -1083,7 +1083,7 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
 pub fn quick_look_file(path: String) -> Result<(), String> {
     let target = Path::new(path.trim());
     if !target.exists() {
-        return Err(format!("文件不存在: {path}"));
+        return Err(format!("File does not exist: {path}"));
     }
 
     #[cfg(target_os = "macos")]
@@ -1093,13 +1093,13 @@ pub fn quick_look_file(path: String) -> Result<(), String> {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|err| format!("启动 QuickLook 预览失败: {err}"))?;
+            .map_err(|err| format!("Failed to launch QuickLook preview: {err}"))?;
         Ok(())
     }
 
     #[cfg(not(target_os = "macos"))]
     {
-        Err("QuickLook 预览仅支持 macOS 系统".to_string())
+        Err("QuickLook preview is only supported on macOS".to_string())
     }
 }
 
@@ -1121,7 +1121,7 @@ pub fn move_to_trash(paths: Vec<String>) -> Result<TrashResult, String> {
         for raw in paths {
             let trimmed = raw.trim();
             if trimmed.is_empty() || !Path::new(trimmed).exists() {
-                failed.push(format!("路径不存在: {trimmed}"));
+                failed.push(format!("Path does not exist: {trimmed}"));
                 continue;
             }
 
@@ -1162,7 +1162,7 @@ pub fn move_to_trash(paths: Vec<String>) -> Result<TrashResult, String> {
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (trashed_count, failed);
-        Err("当前平台暂未实现废纸篓移动".to_string())
+        Err("Moving files to trash is not yet implemented on this platform".to_string())
     }
 }
 

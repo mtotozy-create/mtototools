@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Move, RotateCcw } from "lucide-react";
+import { useI18n } from "../../i18n";
 import type {
   ImageFileInfo,
   WatermarkConfig,
@@ -36,6 +37,7 @@ export function WatermarkPreviewCanvas({
   onChangeCustomPosition,
   onDimensionsLoaded
 }: WatermarkPreviewCanvasProps) {
+  const { pick } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImgRef = useRef<HTMLImageElement | null>(null);
   const draggingRef = useRef(false);
@@ -172,23 +174,29 @@ export function WatermarkPreviewCanvas({
               <Move size={13} />
               <span>
                 {config.customPosition
-                  ? `自由位置 (${Math.round(config.customPosition.x * 100)}%, ${Math.round(config.customPosition.y * 100)}%)`
-                  : "可在画布上点击或拖拽调整位置"}
+                  ? pick(
+                      `Custom position (${Math.round(config.customPosition.x * 100)}%, ${Math.round(config.customPosition.y * 100)}%)`,
+                      `自由位置 (${Math.round(config.customPosition.x * 100)}%, ${Math.round(config.customPosition.y * 100)}%)`
+                    )
+                  : pick(
+                      "Click or drag on canvas to position",
+                      "可在画布上点击或拖拽调整位置"
+                    )}
               </span>
               {config.customPosition && (
                 <button
                   type="button"
                   className="btn-link wm-reset-pos-btn"
                   onClick={() => onChangeCustomPosition(null)}
-                  title="恢复九宫格锚点定位"
+                  title={pick("Reset to 9-grid anchor position", "恢复九宫格锚点定位")}
                 >
                   <RotateCcw size={12} />
-                  回到锚点
+                  {pick("Reset Anchor", "回到锚点")}
                 </button>
               )}
             </>
           ) : (
-            <span>全屏斜纹平铺预览</span>
+            <span>{pick("Full-screen diagonal tile preview", "全屏斜纹平铺预览")}</span>
           )}
         </div>
       </div>

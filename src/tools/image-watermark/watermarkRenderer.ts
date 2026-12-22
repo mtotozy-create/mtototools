@@ -352,7 +352,12 @@ export function loadHtmlImage(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("图片加载失败，文件可能已损坏或格式不受支持"));
+    img.onerror = () =>
+      reject(
+        new Error(
+          "Failed to load image. The file may be corrupted or in an unsupported format."
+        )
+      );
     img.src = src;
   });
 }
@@ -387,7 +392,7 @@ export async function renderAndEncodeImage(params: {
         if (result) {
           resolve(result);
         } else {
-          reject(new Error(`无法编码为 ${extension.toUpperCase()} 格式`));
+          reject(new Error(`Failed to encode as ${extension.toUpperCase()}`));
         }
       },
       mimeType,

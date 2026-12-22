@@ -61,7 +61,7 @@ impl ToolJob {
             tool,
             status: JobStatus::Running,
             progress: 0,
-            message: "准备开始".to_string(),
+            message: "Preparing".to_string(),
             logs: Vec::new(),
             result: None,
             error: None,

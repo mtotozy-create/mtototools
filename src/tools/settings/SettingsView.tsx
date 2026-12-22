@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CheckCircle2, FolderOpen, RefreshCw, Save, XCircle } from "lucide-react";
+import { CheckCircle2, FolderOpen, Globe, Info, RefreshCw, Save, XCircle } from "lucide-react";
+import { useI18n } from "../../i18n";
+import type { Locale } from "../../i18n";
 import { openPath, updateSettings } from "../../lib/api";
-import { ROADMAP_TOOLS } from "../../registry/tools";
 import type { SystemStatus } from "../../types";
 
 interface SettingsViewProps {
@@ -11,14 +12,17 @@ interface SettingsViewProps {
 }
 
 /**
- * 系统状态自检、外部工具路径配置与后续路线图展示页
+ * 系统状态自检、外部工具路径配置、界面语言与版本信息页
  */
 export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProps) {
+  const { locale, setLocale, dict, format } = useI18n();
   const [ffmpegPath, setFfmpegPath] = useState("");
   const [ffprobePath, setFfprobePath] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const envHealthy = Boolean(systemStatus?.ffmpegAvailable && systemStatus?.ffprobeAvailable);
 
   useEffect(() => {
     if (systemStatus?.settings) {
@@ -27,19 +31,22 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
     }
   }, [systemStatus]);
 
-  const handleBrowseBinary = useCallback(async (field: "ffmpeg" | "ffprobe") => {
-    const selected = await open({
-      multiple: false,
-      title: `选择 ${field} 可执行文件`
-    });
-    if (selected && !Array.isArray(selected)) {
-      if (field === "ffmpeg") {
-        setFfmpegPath(selected);
-      } else {
-        setFfprobePath(selected);
+  const handleBrowseBinary = useCallback(
+    async (field: "ffmpeg" | "ffprobe") => {
+      const selected = await open({
+        multiple: false,
+        title: format(dict.settings.selectBinaryTitle, { field })
+      });
+      if (selected && !Array.isArray(selected)) {
+        if (field === "ffmpeg") {
+          setFfmpegPath(selected);
+        } else {
+          setFfprobePath(selected);
+        }
       }
-    }
-  }, []);
+    },
+    [dict.settings.selectBinaryTitle, format]
+  );
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -51,26 +58,31 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
         ffprobePath
       });
       await onRefreshStatus();
-      setMessage("设置已保存，并已重新检测依赖环境。");
+      setMessage(dict.settings.savedMsg);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
-  }, [ffmpegPath, ffprobePath, onRefreshStatus]);
+  }, [ffmpegPath, ffprobePath, onRefreshStatus, dict.settings.savedMsg]);
+
+  const handleSelectLocale = useCallback(
+    (nextLocale: Locale) => {
+      setLocale(nextLocale);
+    },
+    [setLocale]
+  );
 
   return (
     <div className="tool-page">
       <header className="page-header">
         <div>
-          <h1>系统状态与设置</h1>
-          <p className="page-desc">
-            查看 Python Worker 与音视频依赖（ffmpeg / ffprobe）健康状态，配置自定义路径。
-          </p>
+          <h1>{dict.settings.title}</h1>
+          <p className="page-desc">{dict.settings.desc}</p>
         </div>
         <button type="button" className="btn-secondary" onClick={onRefreshStatus}>
           <RefreshCw size={15} />
-          <span>重新检测环境</span>
+          <span>{dict.settings.recheckEnv}</span>
         </button>
       </header>
 
@@ -78,15 +90,30 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
       {error && <div className="alert error">{error}</div>}
 
       <section className="card">
-        <h3 className="card-title">运行环境自检</h3>
+        <div className="card-title-row">
+          <h3 className="card-title">{dict.settings.envCardTitle}</h3>
+          <span className={`env-pill ${systemStatus ? (envHealthy ? "ok" : "warn") : ""}`}>
+            <span className="env-dot" />
+            <span>
+              {systemStatus
+                ? envHealthy
+                  ? dict.settings.ffmpegStatusReady
+                  : dict.settings.ffmpegStatusMissing
+                : dict.settings.checkingEnv}
+            </span>
+          </span>
+        </div>
+
         {!systemStatus ? (
-          <div className="muted">正在检测运行环境...</div>
+          <div className="muted">{dict.settings.checkingEnv}</div>
         ) : (
           <div className="status-grid">
             <div className="status-item">
               <div className="status-head">
                 <CheckCircle2 size={18} className="icon-ok" />
-                <strong>Python Worker ({systemStatus.pythonVersion})</strong>
+                <strong>
+                  {format(dict.settings.pythonWorker, { version: systemStatus.pythonVersion })}
+                </strong>
               </div>
               <div className="mono small muted">{systemStatus.pythonExecutable}</div>
             </div>
@@ -103,7 +130,7 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
               <div className="mono small muted">
                 {systemStatus.ffmpegAvailable
                   ? systemStatus.ffmpegPath
-                  : "未检测到，请安装 ffmpeg 或在下方手动指定路径"}
+                  : dict.settings.ffmpegMissingHint}
               </div>
               {systemStatus.ffmpegVersion && (
                 <div className="small muted">{systemStatus.ffmpegVersion}</div>
@@ -122,20 +149,20 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
               <div className="mono small muted">
                 {systemStatus.ffprobeAvailable
                   ? systemStatus.ffprobePath
-                  : "未检测到，通常随 ffmpeg 一同安装"}
+                  : dict.settings.ffprobeMissingHint}
               </div>
             </div>
 
             <div className="status-item">
               <div className="status-head">
-                <strong>数据与配置目录</strong>
+                <strong>{dict.settings.dataDir}</strong>
                 <button
                   type="button"
                   className="btn-link"
                   onClick={() => openPath(systemStatus.dataDir)}
                 >
                   <FolderOpen size={13} />
-                  <span>打开</span>
+                  <span>{dict.common.open}</span>
                 </button>
               </div>
               <div className="mono small muted">{systemStatus.dataDir}</div>
@@ -145,42 +172,42 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
       </section>
 
       <section className="card">
-        <h3 className="card-title">自定义依赖路径（留空自动探测系统 PATH）</h3>
+        <h3 className="card-title">{dict.settings.customPathCardTitle}</h3>
         <div className="settings-form">
           <div className="field-group">
-            <label className="field-label">ffmpeg 可执行文件路径</label>
+            <label className="field-label">{dict.settings.ffmpegPathLabel}</label>
             <div className="dir-picker-row">
               <input
                 type="text"
                 value={ffmpegPath}
                 onChange={(e) => setFfmpegPath(e.target.value)}
-                placeholder="例如 /opt/homebrew/bin/ffmpeg（留空自动探测）"
+                placeholder={dict.settings.ffmpegPathPlaceholder}
               />
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => handleBrowseBinary("ffmpeg")}
               >
-                浏览
+                {dict.common.browse}
               </button>
             </div>
           </div>
 
           <div className="field-group">
-            <label className="field-label">ffprobe 可执行文件路径</label>
+            <label className="field-label">{dict.settings.ffprobePathLabel}</label>
             <div className="dir-picker-row">
               <input
                 type="text"
                 value={ffprobePath}
                 onChange={(e) => setFfprobePath(e.target.value)}
-                placeholder="留空时自动从 ffmpeg 同目录或 PATH 探测"
+                placeholder={dict.settings.ffprobePathPlaceholder}
               />
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => handleBrowseBinary("ffprobe")}
               >
-                浏览
+                {dict.common.browse}
               </button>
             </div>
           </div>
@@ -188,25 +215,68 @@ export function SettingsView({ systemStatus, onRefreshStatus }: SettingsViewProp
           <div className="action-bar">
             <button type="button" className="btn-primary" onClick={handleSave} disabled={saving}>
               <Save size={15} />
-              <span>{saving ? "保存中..." : "保存配置"}</span>
+              <span>{saving ? dict.common.saving : dict.settings.saveConfig}</span>
             </button>
           </div>
         </div>
       </section>
 
       <section className="card">
-        <h3 className="card-title">工具集后续规划路线图</h3>
-        <div className="roadmap-grid">
-          {ROADMAP_TOOLS.map((item) => (
-            <div key={item.name} className="roadmap-item">
-              <div className="roadmap-head">
-                <span className="badge">{item.category}</span>
-                <span className="badge primary">{item.phase}</span>
-              </div>
-              <div className="roadmap-title">{item.name}</div>
-              <div className="muted small">{item.description}</div>
+        <div className="card-title-row">
+          <h3 className="card-title">
+            <Globe size={15} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+            {dict.settings.languageCardTitle}
+          </h3>
+        </div>
+        <div className="settings-form">
+          <div className="field-group">
+            <label className="field-label">{dict.settings.languageLabel}</label>
+            <div className="lang-switcher">
+              <button
+                type="button"
+                className={locale === "en" ? "btn-primary" : "btn-secondary"}
+                onClick={() => handleSelectLocale("en")}
+              >
+                {dict.settings.langEn}
+              </button>
+              <button
+                type="button"
+                className={locale === "zh-CN" ? "btn-primary" : "btn-secondary"}
+                onClick={() => handleSelectLocale("zh-CN")}
+              >
+                {dict.settings.langZh}
+              </button>
             </div>
-          ))}
+            <div className="small muted">{dict.settings.languageHint}</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-title-row">
+          <h3 className="card-title">
+            <Info size={15} style={{ verticalAlign: "-2px", marginRight: 6 }} />
+            {dict.settings.aboutCardTitle}
+          </h3>
+        </div>
+        <div className="status-grid">
+          <div className="status-item">
+            <div className="status-head">
+              <strong>{dict.settings.appVersionLabel}</strong>
+            </div>
+            <div className="mono small">mtototools v{__APP_VERSION__}</div>
+            <div className="small muted">
+              {dict.settings.authorLabel}: renx
+            </div>
+          </div>
+          <div className="status-item">
+            <div className="status-head">
+              <strong>{dict.settings.platformLabel}</strong>
+            </div>
+            <div className="mono small muted">
+              {systemStatus?.platform || dict.common.unknown}
+            </div>
+          </div>
         </div>
       </section>
     </div>

@@ -1,3 +1,4 @@
+import { useI18n } from "../../i18n";
 import type { ToolJob } from "../../types";
 
 interface JobProgressPanelProps {
@@ -9,6 +10,8 @@ interface JobProgressPanelProps {
  * 通用异步任务进度与日志流展示面板
  */
 export function JobProgressPanel({ job, submitError }: JobProgressPanelProps) {
+  const { dict } = useI18n();
+
   if (!job && !submitError) {
     return null;
   }
@@ -18,12 +21,12 @@ export function JobProgressPanel({ job, submitError }: JobProgressPanelProps) {
       <div className="job-header">
         <div className="job-title">
           {submitError
-            ? "任务启动失败"
+            ? dict.job.submitFailed
             : job?.status === "running"
-              ? "正在处理..."
+              ? dict.job.running
               : job?.status === "succeeded"
-                ? "处理完成"
-                : "处理失败"}
+                ? dict.job.succeeded
+                : dict.job.failed}
         </div>
         {job && <span className="job-percent">{job.progress}%</span>}
       </div>

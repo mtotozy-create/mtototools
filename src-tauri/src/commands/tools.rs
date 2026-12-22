@@ -15,7 +15,7 @@ fn validate_sync_command(command: &str) -> Result<&'static str, String> {
         "batch_rename_preview" => Ok("batch_rename_preview"),
         "batch_rename_history" => Ok("batch_rename_history"),
         "batch_rename_undo" => Ok("batch_rename_undo"),
-        _ => Err(format!("不支持的同步命令: {command}")),
+        _ => Err(format!("Unsupported sync command: {command}")),
     }
 }
 
@@ -24,7 +24,7 @@ fn validate_job_command(tool: &str) -> Result<&'static str, String> {
     match tool {
         "audio_split" => Ok("audio_split"),
         "batch_rename_apply" => Ok("batch_rename_apply"),
-        _ => Err(format!("不支持的异步工具任务: {tool}")),
+        _ => Err(format!("Unsupported async tool job: {tool}")),
     }
 }
 
@@ -83,7 +83,7 @@ pub fn run_tool_job(
         let mut jobs = state
             .jobs
             .lock()
-            .map_err(|_| "任务状态锁定失败".to_string())?;
+            .map_err(|_| "Failed to lock job state".to_string())?;
         jobs.insert(job_id.clone(), ToolJob::new(job_id.clone(), tool.clone()));
     }
 
@@ -108,7 +108,7 @@ pub fn run_tool_job(
                     Ok(value) => {
                         job.status = JobStatus::Succeeded;
                         job.progress = 100;
-                        job.message = "完成".to_string();
+                        job.message = "Completed".to_string();
                         job.result = Some(value);
                     }
                     Err(error) => {
@@ -130,8 +130,8 @@ pub fn get_job(state: State<'_, AppState>, job_id: String) -> Result<ToolJob, St
     let jobs = state
         .jobs
         .lock()
-        .map_err(|_| "任务状态锁定失败".to_string())?;
+        .map_err(|_| "Failed to lock job state".to_string())?;
     jobs.get(&job_id)
         .cloned()
-        .ok_or_else(|| format!("未找到任务: {job_id}"))
+        .ok_or_else(|| format!("Job not found: {job_id}"))
 }

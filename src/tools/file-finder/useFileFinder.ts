@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import {
   getFinderPresets,
   moveToTrash,
@@ -50,6 +51,7 @@ const DEFAULT_FILTERS: FileFinderFilters = {
  * 负责搜索防抖、请求去重、结果选择与系统文件操作（打开、定位、QuickLook、移至废纸篓）。
  */
 export function useFileFinder() {
+  const { pick } = useI18n();
   const [filters, setFilters] = useState<FileFinderFilters>(DEFAULT_FILTERS);
   const [presets, setPresets] = useState<FinderPresets | null>(null);
   const [response, setResponse] = useState<FileSearchResponse | null>(null);
@@ -136,7 +138,12 @@ export function useFileFinder() {
 
     if (currentFilters.scope === "custom" && !currentFilters.customDir.trim()) {
       setIsSearching(false);
-      setErrorMessage("请先点击「选择目录」指定自定义搜索路径");
+      setErrorMessage(
+        pick(
+          'Please click "Choose Folder" to specify a custom search path',
+          "请先点击「选择目录」指定自定义搜索路径"
+        )
+      );
       setItems([]);
       return;
     }
@@ -181,7 +188,7 @@ export function useFileFinder() {
         setIsSearching(false);
       }
     }
-  }, []);
+  }, [pick]);
 
   // 搜索条件变更时防抖 150ms 自动检索
   useEffect(() => {
@@ -256,12 +263,17 @@ export function useFileFinder() {
     async (text: string, label: string) => {
       try {
         await navigator.clipboard.writeText(text);
-        showToast(`已复制${label}`);
+        showToast(pick(`Copied ${label}`, `已复制${label}`));
       } catch {
-        showToast(`复制${label}失败，请检查剪贴板权限`);
+        showToast(
+          pick(
+            `Failed to copy ${label}, please check clipboard permissions`,
+            `复制${label}失败，请检查剪贴板权限`
+          )
+        );
       }
     },
-    [showToast]
+    [showToast, pick]
   );
 
   const handleTrashPaths = useCallback(
@@ -282,17 +294,28 @@ export function useFileFinder() {
           });
           showToast(
             res.failed.length > 0
-              ? `已将 ${res.trashedCount} 项移至废纸篓，${res.failed.length} 项失败`
-              : `已将 ${res.trashedCount} 项安全移至废纸篓`
+              ? pick(
+                  `Moved ${res.trashedCount} item(s) to Trash, ${res.failed.length} failed`,
+                  `已将 ${res.trashedCount} 项移至废纸篓，${res.failed.length} 项失败`
+                )
+              : pick(
+                  `Safely moved ${res.trashedCount} item(s) to Trash`,
+                  `已将 ${res.trashedCount} 项安全移至废纸篓`
+                )
           );
         } else if (res.failed.length > 0) {
-          showToast(`移至废纸篓失败：${res.failed[0]}`);
+          showToast(
+            pick(
+              `Failed to move to Trash: ${res.failed[0]}`,
+              `移至废纸篓失败：${res.failed[0]}`
+            )
+          );
         }
       } catch (error) {
         showToast(error instanceof Error ? error.message : String(error));
       }
     },
-    [showToast]
+    [showToast, pick]
   );
 
   const refreshSearch = useCallback(() => {

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { PanelLeftOpen } from "lucide-react";
 import { Sidebar } from "./components/layout/Sidebar";
+import { useI18n } from "./i18n";
 import { getSystemStatus } from "./lib/api";
 import { AudioSplitterTool } from "./tools/audio-splitter/AudioSplitterTool";
 import { BatchRenameTool } from "./tools/batch-rename/BatchRenameTool";
 import { FileFinderTool } from "./tools/file-finder/FileFinderTool";
+import { FolderBookmarksTool } from "./tools/folder-bookmarks/FolderBookmarksTool";
 import { ImageWatermarkTool } from "./tools/image-watermark/ImageWatermarkTool";
 import { SettingsView } from "./tools/settings/SettingsView";
 import { TextDiffTool } from "./tools/text-diff/TextDiffTool";
@@ -16,6 +18,7 @@ const SIDEBAR_COLLAPSED_KEY = "mtototools.sidebar.collapsed";
  * mtototools 应用主框架：左侧分类导航栏 + 右侧当前工具工作区
  */
 export function App() {
+  const { dict } = useI18n();
   const [activeTool, setActiveTool] = useState<ToolId>("audio-splitter");
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
   const [pendingRenamePaths, setPendingRenamePaths] = useState<string[]>([]);
@@ -66,7 +69,6 @@ export function App() {
       <Sidebar
         activeTool={activeTool}
         onSelectTool={setActiveTool}
-        systemStatus={systemStatus}
         collapsed={sidebarCollapsed}
         onToggleCollapse={handleToggleSidebar}
       />
@@ -77,8 +79,8 @@ export function App() {
             type="button"
             className="sidebar-expand-btn"
             onClick={handleToggleSidebar}
-            title="展开左侧主菜单"
-            aria-label="展开左侧主菜单"
+            title={dict.app.expandSidebar}
+            aria-label={dict.app.expandSidebar}
           >
             <PanelLeftOpen size={16} />
           </button>
@@ -92,6 +94,9 @@ export function App() {
             isActive={activeTool === "file-finder"}
             onSendToBatchRename={handleSendToBatchRename}
           />
+        </div>
+        <div className={activeTool === "folder-bookmarks" ? "tool-slot active" : "tool-slot"}>
+          <FolderBookmarksTool isActive={activeTool === "folder-bookmarks"} />
         </div>
         <div className={activeTool === "batch-rename" ? "tool-slot active" : "tool-slot"}>
           <BatchRenameTool

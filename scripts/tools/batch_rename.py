@@ -60,7 +60,7 @@ def scan_directory(
     """扫描指定目录下的文件，按路径自然排序返回"""
     root = Path(input_dir).expanduser().resolve()
     if not root.is_dir():
-        raise FileNotFoundError(f"目录不存在: {input_dir}")
+        raise FileNotFoundError(f"Directory does not exist: {input_dir}")
 
     iterator = root.rglob("*") if include_subdirs else root.iterdir()
     files: list[dict[str, Any]] = []
@@ -107,7 +107,7 @@ def _apply_rules_to_filename(source_name: str, index: int, rules: dict[str, Any]
             try:
                 stem = re.sub(find_text, replace_text, stem, flags=flags)
             except re.error as exc:
-                return source_name, f"正则表达式错误: {exc}"
+                return source_name, f"Invalid regular expression: {exc}"
         else:
             if case_sensitive:
                 stem = stem.replace(find_text, replace_text)
@@ -155,9 +155,9 @@ def _apply_rules_to_filename(source_name: str, index: int, rules: dict[str, Any]
 
     new_name = f"{stem}{suffix}".strip()
     if not new_name or new_name in (".", ".."):
-        return new_name, "新文件名不能为空"
+        return new_name, "New filename cannot be empty"
     if INVALID_NAME_CHARS_RE.search(new_name):
-        return new_name, '文件名包含非法字符（\\ / : * ? " < > |）'
+        return new_name, 'Filename contains invalid characters (\\ / : * ? " < > |)'
 
     return new_name, None
 
@@ -191,7 +191,7 @@ def preview_rename(file_paths: list[str], rules: dict[str, Any]) -> dict[str, An
                 "targetName": src.name,
                 "changed": False,
                 "status": "invalid",
-                "reason": "源文件不存在",
+                "reason": "Source file does not exist",
             })
             continue
 
@@ -238,12 +238,12 @@ def preview_rename(file_paths: list[str], rules: dict[str, Any]) -> dict[str, An
 
         if target_counts.get(target_key, 0) > 1:
             item["status"] = "conflict"
-            item["reason"] = "与批次内其他文件的新名称冲突"
+            item["reason"] = "Conflicts with another target filename in this batch"
             conflict_count += 1
         elif item["changed"] and Path(item["targetPath"]).exists() and target_key not in source_lower_set:
             # 目标文件在磁盘上已存在且不在本次参与重命名的源列表内
             item["status"] = "conflict"
-            item["reason"] = "目标目录已存在同名文件"
+            item["reason"] = "A file with the same name already exists in the target directory"
             conflict_count += 1
         elif item["changed"] and target_key == source_key:
             # 仅大小写发生变化，在大小写不敏感系统上也允许通过两阶段重命名完成
@@ -289,7 +289,7 @@ def _execute_two_phase_rename(
             staged.append((src, temp_path, dst))
             step_index += 1
             if on_progress:
-                on_progress(int((step_index / total_steps) * 90), f"暂存中 ({idx + 1}/{len(pairs)})")
+                on_progress(int((step_index / total_steps) * 90), f"Staging ({idx + 1}/{len(pairs)})")
 
         # 阶段 2：temp -> dst
         for idx, (src, temp_path, dst) in enumerate(staged):
@@ -297,7 +297,7 @@ def _execute_two_phase_rename(
             completed.append((src, dst))
             step_index += 1
             if on_progress:
-                on_progress(int((step_index / total_steps) * 95), f"重命名中 ({idx + 1}/{len(pairs)})")
+                on_progress(int((step_index / total_steps) * 95), f"Renaming ({idx + 1}/{len(pairs)})")
 
     except OSError as exc:
         # 回滚阶段 2 已完成项：dst -> src
@@ -314,7 +314,7 @@ def _execute_two_phase_rename(
                     os.rename(temp_path, orig_src)
                 except OSError:
                     pass
-        raise RuntimeError(f"执行重命名失败，已尝试自动回滚: {exc}") from exc
+        raise RuntimeError(f"Rename failed, automatic rollback attempted: {exc}") from exc
 
 
 def apply_rename(
@@ -327,7 +327,8 @@ def apply_rename(
     preview = preview_rename(file_paths, rules)
     if preview["conflictCount"] > 0 or preview["invalidCount"] > 0:
         raise ValueError(
-            f"存在 {preview['conflictCount']} 处冲突、{preview['invalidCount']} 处非法命名，请修正规则后再执行"
+            f"Found {preview['conflictCount']} conflict(s) and {preview['invalidCount']} invalid name(s). "
+            "Please fix the rules before applying."
         )
 
     pairs: list[tuple[Path, Path]] = [
@@ -336,10 +337,10 @@ def apply_rename(
         if item["changed"] and item["status"] == "ok"
     ]
     if not pairs:
-        raise ValueError("没有需要变更名称的文件")
+        raise ValueError("No files need to be renamed")
 
     if on_log:
-        on_log(f"开始批量重命名，共 {len(pairs)} 个文件", "info")
+        on_log(f"Starting batch rename for {len(pairs)} file(s)", "info")
 
     _execute_two_phase_rename(pairs, on_progress=on_progress)
 
@@ -359,9 +360,9 @@ def apply_rename(
     _save_history(history)
 
     if on_progress:
-        on_progress(100, f"已完成 {len(pairs)} 个文件重命名")
+        on_progress(100, f"Renamed {len(pairs)} file(s)")
     if on_log:
-        on_log(f"重命名完成（批次 ID: {batch_id}），可随时一键撤销", "info")
+        on_log(f"Rename completed (batch ID: {batch_id}); you can undo it anytime", "info")
 
     return {
         "batchId": batch_id,
@@ -397,9 +398,9 @@ def undo_rename(batch_id: str | None = None) -> dict[str, Any]:
         target_record = next((r for r in history if not r.get("undone")), None)
 
     if target_record is None:
-        raise ValueError("没有可撤销的重命名记录")
+        raise ValueError("No rename history available to undo")
     if target_record.get("undone"):
-        raise ValueError("该批次已经撤销过")
+        raise ValueError("This batch has already been undone")
 
     mappings = target_record.get("mappings") or []
     reverse_pairs: list[tuple[Path, Path]] = []
@@ -415,13 +416,13 @@ def undo_rename(batch_id: str | None = None) -> dict[str, Any]:
 
     if missing_files:
         preview_names = ", ".join(missing_files[:5])
-        raise RuntimeError(f"无法撤销，以下文件已被移动或删除: {preview_names}")
+        raise RuntimeError(f"Cannot undo: the following files were moved or deleted: {preview_names}")
 
     # 校验目标原路径是否被外部新文件占用
     current_set = {str(src).lower() for src, _ in reverse_pairs}
     for _, dst in reverse_pairs:
         if dst.exists() and str(dst).lower() not in current_set:
-            raise RuntimeError(f"无法撤销，原路径已存在其他文件: {dst.name}")
+            raise RuntimeError(f"Cannot undo: another file already exists at original path: {dst.name}")
 
     _execute_two_phase_rename(reverse_pairs)
 

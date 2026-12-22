@@ -28,6 +28,7 @@ import {
   rectangularSelection
 } from "@codemirror/view";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { useI18n } from "../../i18n";
 import type { TextDiffLanguage, TextDiffViewMode } from "../../types";
 import { buildCodeMirrorDiffConfig } from "./diffUtils";
 import { getLanguageExtension } from "./languageSupport";
@@ -161,6 +162,7 @@ export const CodeMirrorMergeEditor = forwardRef<
   },
   ref
 ) {
+  const { pick } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mergeViewRef = useRef<MergeView | null>(null);
   const unifiedViewRef = useRef<EditorView | null>(null);
@@ -243,7 +245,10 @@ export const CodeMirrorMergeEditor = forwardRef<
           language,
           wordWrap,
           showWhitespace,
-          "在此粘贴或输入左侧（原始）文本，或将文件拖入左栏..."
+          pick(
+            "Paste or type left (original) text here, or drop a file into the left pane...",
+            "在此粘贴或输入左侧（原始）文本，或将文件拖入左栏..."
+          )
         ),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) {
@@ -260,7 +265,10 @@ export const CodeMirrorMergeEditor = forwardRef<
           language,
           wordWrap,
           showWhitespace,
-          "在此粘贴或输入右侧（修改后）文本，或将文件拖入右栏..."
+          pick(
+            "Paste or type right (modified) text here, or drop a file into the right pane...",
+            "在此粘贴或输入右侧（修改后）文本，或将文件拖入右栏..."
+          )
         ),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) {
@@ -299,7 +307,10 @@ export const CodeMirrorMergeEditor = forwardRef<
           language,
           wordWrap,
           showWhitespace,
-          "在此编辑右侧（目标）文本，上方红色删除块为左侧原文..."
+          pick(
+            "Edit right (target) text here; red deleted blocks above are from the original left text...",
+            "在此编辑右侧（目标）文本，上方红色删除块为左侧原文..."
+          )
         ),
         ...unifiedMergeView({
           original: latestLeftRef.current,
@@ -312,11 +323,18 @@ export const CodeMirrorMergeEditor = forwardRef<
             const button = document.createElement("button");
             button.type = "button";
             button.className = `cm-unified-merge-btn ${type}`;
-            button.textContent = type === "accept" ? "采纳右侧" : "还原为左侧";
+            button.textContent =
+              type === "accept" ? pick("Accept Right", "采纳右侧") : pick("Revert to Left", "还原为左侧");
             button.title =
               type === "accept"
-                ? "将该差异块的右侧内容同步到左侧原文"
-                : "撤销该差异块修改，恢复为左侧原文";
+                ? pick(
+                    "Sync this hunk's right content into the left original",
+                    "将该差异块的右侧内容同步到左侧原文"
+                  )
+                : pick(
+                    "Discard changes in this hunk and restore left original",
+                    "撤销该差异块修改，恢复为左侧原文"
+                  );
             button.addEventListener("click", action);
             return button;
           }
@@ -361,7 +379,8 @@ export const CodeMirrorMergeEditor = forwardRef<
     wordWrap,
     showWhitespace,
     diffConfig,
-    externalSyncVersion
+    externalSyncVersion,
+    pick
   ]);
 
   return (

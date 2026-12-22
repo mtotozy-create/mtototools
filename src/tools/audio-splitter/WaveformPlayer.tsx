@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { Pause, Play, RotateCcw, Scissors, Flag } from "lucide-react";
+import { useI18n } from "../../i18n";
 import { formatSeconds } from "../../lib/time";
 
 export interface HighlightRegion {
@@ -38,6 +39,7 @@ export function WaveformPlayer({
   onSetEnd,
   onAddSplitPoint
 }: WaveformPlayerProps) {
+  const { pick } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -247,20 +249,20 @@ export function WaveformPlayer({
         ref={canvasRef}
         className="waveform-canvas"
         onClick={handleCanvasClick}
-        title="点击波形任意位置跳转播放进度"
+        title={pick("Click anywhere on the waveform to seek", "点击波形任意位置跳转播放进度")}
       />
 
       <div className="player-toolbar">
         <div className="player-controls">
           <button type="button" className="btn-primary btn-sm" onClick={togglePlay}>
             {isPlaying ? <Pause size={15} /> : <Play size={15} />}
-            <span>{isPlaying ? "暂停" : "试听"}</span>
+            <span>{isPlaying ? pick("Pause", "暂停") : pick("Preview", "试听")}</span>
           </button>
           <button
             type="button"
             className="btn-secondary btn-sm"
             onClick={() => seekTo(0)}
-            title="回到开头"
+            title={pick("Back to start", "回到开头")}
           >
             <RotateCcw size={14} />
           </button>
@@ -275,10 +277,10 @@ export function WaveformPlayer({
               type="button"
               className="btn-secondary btn-sm"
               onClick={() => onSetStart(currentTime)}
-              title="快捷键 ["
+              title={pick("Shortcut [", "快捷键 [")}
             >
               <Scissors size={14} />
-              <span>设为当前段起点 [</span>
+              <span>{pick("Set Start [", "设为当前段起点 [")}</span>
             </button>
           )}
           {showRangeActions && onSetEnd && (
@@ -286,10 +288,10 @@ export function WaveformPlayer({
               type="button"
               className="btn-secondary btn-sm"
               onClick={() => onSetEnd(currentTime)}
-              title="快捷键 ]"
+              title={pick("Shortcut ]", "快捷键 ]")}
             >
               <Scissors size={14} />
-              <span>设为当前段终点 ]</span>
+              <span>{pick("Set End ]", "设为当前段终点 ]")}</span>
             </button>
           )}
           {showSplitPointAction && onAddSplitPoint && (
@@ -297,10 +299,10 @@ export function WaveformPlayer({
               type="button"
               className="btn-secondary btn-sm"
               onClick={() => onAddSplitPoint(currentTime)}
-              title="快捷键 M"
+              title={pick("Shortcut M", "快捷键 M")}
             >
               <Flag size={14} />
-              <span>在此打分割点 (M)</span>
+              <span>{pick("Add Split Point (M)", "在此打分割点 (M)")}</span>
             </button>
           )}
         </div>

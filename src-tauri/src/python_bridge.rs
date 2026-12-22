@@ -59,7 +59,7 @@ fn python_executable(root: &Path) -> Result<String, String> {
     }
 
     Err(format!(
-        "未找到可用的 Python 3.10+ 环境。请安装 Python 3.10+，或设置环境变量 MTOTOTOOLS_PYTHON。已检查: {}",
+        "No usable Python 3.10+ environment found. Please install Python 3.10+ or set the MTOTOTOOLS_PYTHON environment variable. Checked: {}",
         checked.join(", ")
     ))
 }
@@ -82,7 +82,7 @@ where
 {
     let (root, worker) = resolve_worker_paths()?;
     if !worker.exists() {
-        return Err(format!("找不到 Python worker: {}", worker.display()));
+        return Err(format!("Python worker not found: {}", worker.display()));
     }
 
     if let Value::Object(ref mut object) = payload {
@@ -92,7 +92,7 @@ where
     }
 
     let request_text = serde_json::to_string(&payload)
-        .map_err(|error| format!("序列化 worker 请求失败: {error}"))?;
+        .map_err(|error| format!("Failed to serialize worker request: {error}"))?;
 
     let python = python_executable(&root)?;
     let mut child = Command::new(python)
@@ -103,29 +103,29 @@ where
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("启动 Python worker 失败: {error}"))?;
+        .map_err(|error| format!("Failed to spawn Python worker: {error}"))?;
 
     // 通过 stdin 传入 JSON 请求，避免大批量文件列表超过命令行参数长度上限
     if let Some(mut stdin) = child.stdin.take() {
         stdin
             .write_all(request_text.as_bytes())
-            .map_err(|error| format!("写入 Python worker 请求失败: {error}"))?;
+            .map_err(|error| format!("Failed to write Python worker request: {error}"))?;
     }
 
     let stdout = child
         .stdout
         .take()
-        .ok_or_else(|| "无法读取 Python worker stdout".to_string())?;
+        .ok_or_else(|| "Unable to read Python worker stdout".to_string())?;
     let reader = BufReader::new(stdout);
     let mut final_result: Option<Result<Value, String>> = None;
 
     for line in reader.lines() {
-        let line = line.map_err(|error| format!("读取 Python worker 输出失败: {error}"))?;
+        let line = line.map_err(|error| format!("Failed to read Python worker output: {error}"))?;
         if line.trim().is_empty() {
             continue;
         }
         let event: WorkerEvent = serde_json::from_str(&line)
-            .map_err(|error| format!("解析 Python worker 输出失败: {error}; line={line}"))?;
+            .map_err(|error| format!("Failed to parse Python worker output: {error}; line={line}"))?;
         if event.event_type == "result" {
             if event.ok == Some(true) {
                 final_result = Some(Ok(event.result.clone().unwrap_or(Value::Null)));
@@ -134,7 +134,7 @@ where
                     event
                         .error
                         .clone()
-                        .unwrap_or_else(|| "Python worker 执行失败".to_string()),
+                        .unwrap_or_else(|| "Python worker execution failed".to_string()),
                 ));
             }
         }
@@ -143,21 +143,21 @@ where
 
     let output = child
         .wait_with_output()
-        .map_err(|error| format!("等待 Python worker 结束失败: {error}"))?;
+        .map_err(|error| format!("Failed to wait for Python worker exit: {error}"))?;
     if !output.status.success() && final_result.is_none() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("Python worker 异常退出: {}", stderr.trim()));
+        return Err(format!("Python worker exited unexpectedly: {}", stderr.trim()));
     }
 
     match final_result {
         Some(Ok(result)) => Ok(result),
         Some(Err(error)) => Err(error),
-        None => Err("Python worker 未返回结果".to_string()),
+        None => Err("Python worker returned no result".to_string()),
     }
 }
 
 fn resolve_worker_paths() -> Result<(PathBuf, PathBuf), String> {
-    let cwd = std::env::current_dir().map_err(|error| format!("无法获取当前目录: {error}"))?;
+    let cwd = std::env::current_dir().map_err(|error| format!("Unable to get current directory: {error}"))?;
     let cwd_worker = cwd.join("scripts").join("tauri_worker.py");
     if cwd_worker.exists() {
         return Ok((cwd, cwd_worker));
@@ -188,7 +188,7 @@ fn resolve_worker_paths() -> Result<(PathBuf, PathBuf), String> {
         }
     }
 
-    let exe = std::env::current_exe().map_err(|error| format!("无法获取当前可执行文件: {error}"))?;
+    let exe = std::env::current_exe().map_err(|error| format!("Unable to get current executable path: {error}"))?;
     let exe_dir = exe.parent().unwrap_or_else(|| Path::new("."));
     for root in candidate_roots(exe_dir) {
         let worker = root.join("scripts").join("tauri_worker.py");

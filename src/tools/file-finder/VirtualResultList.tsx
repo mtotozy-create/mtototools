@@ -12,6 +12,8 @@ import {
   FolderOpen,
   Trash2
 } from "lucide-react";
+import { useI18n } from "../../i18n";
+import type { Locale } from "../../i18n";
 import type { FileSearchItem } from "../../types";
 
 const ROW_HEIGHT = 50;
@@ -56,9 +58,9 @@ interface VirtualResultListProps {
   onTrash: (item: FileSearchItem) => void;
 }
 
-function formatSize(bytes: number, isDir: boolean): string {
+function formatSize(bytes: number, isDir: boolean, locale: Locale): string {
   if (isDir) {
-    return "文件夹";
+    return locale === "zh-CN" ? "文件夹" : "Folder";
   }
   if (bytes < 1024) {
     return `${bytes} B`;
@@ -72,7 +74,7 @@ function formatSize(bytes: number, isDir: boolean): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function formatModifiedTime(ms: number): string {
+function formatModifiedTime(ms: number, locale: Locale): string {
   if (!ms) {
     return "-";
   }
@@ -81,13 +83,15 @@ function formatModifiedTime(ms: number): string {
   const diffSec = Math.max(0, Math.floor((now - ms) / 1000));
 
   if (diffSec < 60) {
-    return "刚刚";
+    return locale === "zh-CN" ? "刚刚" : "Just now";
   }
   if (diffSec < 3600) {
-    return `${Math.floor(diffSec / 60)} 分钟前`;
+    const minutes = Math.floor(diffSec / 60);
+    return locale === "zh-CN" ? `${minutes} 分钟前` : `${minutes}m ago`;
   }
   if (diffSec < 86400) {
-    return `${Math.floor(diffSec / 3600)} 小时前`;
+    const hours = Math.floor(diffSec / 3600);
+    return locale === "zh-CN" ? `${hours} 小时前` : `${hours}h ago`;
   }
 
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -166,6 +170,7 @@ export function VirtualResultList({
   onCopyPath,
   onTrash
 }: VirtualResultListProps) {
+  const { pick, locale } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(460);
@@ -247,7 +252,7 @@ export function VirtualResultList({
                   type="checkbox"
                   checked={isChecked}
                   onChange={() => {}}
-                  aria-label={`选择 ${item.name}`}
+                  aria-label={pick(`Select ${item.name}`, `选择 ${item.name}`)}
                 />
               </div>
 
@@ -263,10 +268,15 @@ export function VirtualResultList({
                 </div>
               </div>
 
-              <div className="finder-col-size">{formatSize(item.sizeBytes, item.isDir)}</div>
+              <div className="finder-col-size">{formatSize(item.sizeBytes, item.isDir, locale)}</div>
 
-              <div className="finder-col-time" title={new Date(item.modifiedMs).toLocaleString()}>
-                {formatModifiedTime(item.modifiedMs)}
+              <div
+                className="finder-col-time"
+                title={new Date(item.modifiedMs).toLocaleString(
+                  locale === "zh-CN" ? "zh-CN" : "en-US"
+                )}
+              >
+                {formatModifiedTime(item.modifiedMs, locale)}
               </div>
 
               <div
@@ -276,7 +286,7 @@ export function VirtualResultList({
                 <button
                   type="button"
                   className="finder-icon-btn"
-                  title="QuickLook 快速预览 (Space)"
+                  title={pick("QuickLook Preview (Space)", "QuickLook 快速预览 (Space)")}
                   onClick={() => onQuickLook(item)}
                 >
                   <Eye size={14} />
@@ -284,7 +294,7 @@ export function VirtualResultList({
                 <button
                   type="button"
                   className="finder-icon-btn"
-                  title="在 Finder 中定位 (⌘Enter)"
+                  title={pick("Reveal in Finder (⌘Enter)", "在 Finder 中定位 (⌘Enter)")}
                   onClick={() => onReveal(item)}
                 >
                   <FolderOpen size={14} />
@@ -292,7 +302,7 @@ export function VirtualResultList({
                 <button
                   type="button"
                   className="finder-icon-btn"
-                  title="复制完整路径 (⌘C)"
+                  title={pick("Copy Full Path (⌘C)", "复制完整路径 (⌘C)")}
                   onClick={() => onCopyPath(item)}
                 >
                   <Copy size={14} />
@@ -300,7 +310,7 @@ export function VirtualResultList({
                 <button
                   type="button"
                   className="finder-icon-btn danger"
-                  title="移至废纸篓"
+                  title={pick("Move to Trash", "移至废纸篓")}
                   onClick={() => onTrash(item)}
                 >
                   <Trash2 size={14} />

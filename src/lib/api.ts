@@ -2,17 +2,21 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSettings,
   AudioProbeResult,
+  BackupTaskItem,
   BatchRenameRules,
   FileSearchRequest,
   FileSearchResponse,
   FinderPresets,
+  FolderBookmarksStore,
   ImageFileInfo,
+  PathValidationItem,
   RenameHistoryResult,
   RenamePreviewResult,
   RenameUndoResult,
   SavedImageResult,
   ScanDirectoryResult,
   SystemStatus,
+  TerminalApp,
   TextFileReadResult,
   TextFileWriteResult,
   ToolJob,
@@ -225,4 +229,85 @@ export function writeTextFile(params: {
     encoding: params.encoding ?? null,
     lineEnding: params.lineEnding ?? null
   });
+}
+
+// ---- 文件夹收藏工具 Rust 命令封装 ----
+
+/**
+ * 读取本地持久化的文件夹收藏配置
+ */
+export function loadFolderBookmarks(): Promise<FolderBookmarksStore> {
+  return invoke<FolderBookmarksStore>("load_folder_bookmarks");
+}
+
+/**
+ * 原子保存文件夹收藏配置到本地 JSON
+ */
+export function saveFolderBookmarks(
+  store: FolderBookmarksStore
+): Promise<FolderBookmarksStore> {
+  return invoke<FolderBookmarksStore>("save_folder_bookmarks", { store });
+}
+
+/**
+ * 批量校验文件夹路径是否存在且为有效目录
+ */
+export function validateFolderPaths(paths: string[]): Promise<PathValidationItem[]> {
+  return invoke<PathValidationItem[]>("validate_folder_paths", { paths });
+}
+
+/**
+ * 自动探测本机已安装的常见命令行终端工具
+ */
+export function listAvailableTerminals(): Promise<TerminalApp[]> {
+  return invoke<TerminalApp[]>("list_available_terminals");
+}
+
+/**
+ * 在指定命令行终端中打开目标文件夹
+ */
+export function openInTerminal(path: string, terminalId?: string | null): Promise<void> {
+  return invoke<void>("open_in_terminal", {
+    path,
+    terminalId: terminalId ?? null
+  });
+}
+
+/**
+ * 导出文件夹收藏配置到指定 JSON 文件
+ */
+export function exportFolderBookmarks(
+  store: FolderBookmarksStore,
+  targetPath: string
+): Promise<void> {
+  return invoke<void>("export_folder_bookmarks", { store, targetPath });
+}
+
+/**
+ * 从指定 JSON 文件导入并校验收藏配置
+ */
+export function importFolderBookmarks(sourcePath: string): Promise<FolderBookmarksStore> {
+  return invoke<FolderBookmarksStore>("import_folder_bookmarks", { sourcePath });
+}
+
+/**
+ * 启动后台异步文件夹备份任务，返回任务 ID
+ */
+export function startFolderBackup(params: {
+  mode: "single" | "batch";
+  items: BackupTaskItem[];
+  skipCacheDirs: boolean;
+}): Promise<string> {
+  return invoke<string>("start_folder_backup", {
+    mode: params.mode,
+    items: params.items,
+    skipCacheDirs: params.skipCacheDirs
+  });
+}
+
+/**
+ * 取消正在运行的文件夹备份任务
+ */
+export function cancelFolderBackup(jobId: string): Promise<void> {
+  return invoke<void>("cancel_folder_backup", { jobId });
 }

@@ -53,25 +53,25 @@ def parse_time_to_seconds(value: str | int | float) -> float:
     """
     if isinstance(value, (int, float)):
         if math.isnan(value) or math.isinf(value) or value < 0:
-            raise ValueError(f"时间值必须为非负有限数字: {value}")
+            raise ValueError(f"Time value must be a non-negative finite number: {value}")
         return float(value)
 
     text = str(value).strip()
     if not text:
-        raise ValueError("时间不能为空")
+        raise ValueError("Time cannot be empty")
 
     if ":" not in text:
         try:
             seconds = float(text)
         except ValueError as exc:
-            raise ValueError(f"无效的时间格式: {text}") from exc
+            raise ValueError(f"Invalid time format: {text}") from exc
         if seconds < 0 or math.isnan(seconds) or math.isinf(seconds):
-            raise ValueError(f"时间不能为负数: {text}")
+            raise ValueError(f"Time cannot be negative: {text}")
         return seconds
 
     parts = text.split(":")
     if len(parts) not in (2, 3):
-        raise ValueError(f"无效的时间格式（应为 MM:SS 或 HH:MM:SS）: {text}")
+        raise ValueError(f"Invalid time format (expected MM:SS or HH:MM:SS): {text}")
 
     try:
         if len(parts) == 2:
@@ -83,12 +83,12 @@ def parse_time_to_seconds(value: str | int | float) -> float:
             minutes = float(parts[1])
             seconds = float(parts[2])
     except ValueError as exc:
-        raise ValueError(f"时间包含非数字字符: {text}") from exc
+        raise ValueError(f"Time contains non-numeric characters: {text}") from exc
 
     if hours < 0 or minutes < 0 or seconds < 0:
-        raise ValueError(f"时间各分段不能为负数: {text}")
+        raise ValueError(f"Time components cannot be negative: {text}")
     if minutes >= 60 or seconds >= 60:
-        raise ValueError(f"分钟或秒数超出 0~59 范围: {text}")
+        raise ValueError(f"Minutes or seconds out of 0-59 range: {text}")
 
     return hours * 3600.0 + minutes * 60.0 + seconds
 
@@ -132,26 +132,26 @@ def build_segments(
     根据拆分模式构造并校验最终的切片区间列表。
     """
     if duration <= 0:
-        raise ValueError("音频总时长必须大于 0")
+        raise ValueError("Audio duration must be greater than 0")
 
     segments: list[AudioSegment] = []
 
     if split_mode == "ranges":
         raw_ranges = ranges or []
         if not raw_ranges:
-            raise ValueError("请至少添加一个起止时间区间")
+            raise ValueError("Please add at least one time range")
         for idx, item in enumerate(raw_ranges, start=1):
             start = parse_time_to_seconds(item.get("start", 0))
             end = parse_time_to_seconds(item.get("end", 0))
             if start >= duration:
-                raise ValueError(f"第 {idx} 段起始时间超出音频总时长")
+                raise ValueError(f"Segment {idx} start time exceeds total audio duration")
             # 允许结尾因浮点取整超出 0.05 秒，自动收敛至总时长
             if end > duration and end - duration <= 0.05:
                 end = duration
             if end > duration:
-                raise ValueError(f"第 {idx} 段结束时间超出音频总时长")
+                raise ValueError(f"Segment {idx} end time exceeds total audio duration")
             if end <= start:
-                raise ValueError(f"第 {idx} 段结束时间必须大于开始时间")
+                raise ValueError(f"Segment {idx} end time must be greater than start time")
 
             default_name = (
                 f"{source_stem}_{idx:02d}_"
@@ -170,7 +170,7 @@ def build_segments(
         # 过滤位于首尾边界上的无效分割点
         valid_points = [pt for pt in parsed_points if 0.05 < pt < duration - 0.05]
         if not valid_points:
-            raise ValueError("请至少添加一个位于音频起止时间之间的有效分割点")
+            raise ValueError("Please add at least one valid split point within the audio duration")
 
         boundaries = [0.0, *valid_points, duration]
         for idx in range(len(boundaries) - 1):
@@ -184,9 +184,9 @@ def build_segments(
 
     elif split_mode == "fixed_duration":
         if chunk_seconds is None or chunk_seconds <= 0:
-            raise ValueError("每段固定时长必须大于 0 秒")
+            raise ValueError("Fixed segment duration must be greater than 0 seconds")
         if chunk_seconds < 1.0:
-            raise ValueError("每段固定时长不能小于 1 秒")
+            raise ValueError("Fixed segment duration must be at least 1 second")
 
         cursor = 0.0
         idx = 1
@@ -203,10 +203,10 @@ def build_segments(
             idx += 1
 
     else:
-        raise ValueError(f"不支持的拆分模式: {split_mode}")
+        raise ValueError(f"Unsupported split mode: {split_mode}")
 
     if not segments:
-        raise ValueError("未生成有效的音频切片区间")
+        raise ValueError("No valid audio segments were generated")
     return segments
 
 
@@ -215,8 +215,8 @@ def _require_binaries() -> tuple[str, str]:
     ffmpeg_path, ffprobe_path = get_ffmpeg_binaries()
     if not ffmpeg_path or not ffprobe_path:
         raise RuntimeError(
-            "未检测到可用的 ffmpeg / ffprobe。请先安装 ffmpeg（如 macOS 运行 brew install ffmpeg），"
-            "或在「系统设置」页手动配置路径。"
+            "No usable ffmpeg / ffprobe found. Please install ffmpeg (e.g., run `brew install ffmpeg` on macOS) "
+            "or configure the paths manually in Settings."
         )
     return ffmpeg_path, ffprobe_path
 
@@ -225,7 +225,7 @@ def probe_audio_metadata(input_path: str) -> dict[str, Any]:
     """使用 ffprobe 读取音频基础元信息"""
     source = Path(input_path)
     if not source.is_file():
-        raise FileNotFoundError(f"音频文件不存在: {input_path}")
+        raise FileNotFoundError(f"Audio file does not exist: {input_path}")
 
     _, ffprobe_path = _require_binaries()
     completed = subprocess.run(
@@ -245,23 +245,23 @@ def probe_audio_metadata(input_path: str) -> dict[str, Any]:
         check=False,
     )
     if completed.returncode != 0:
-        raise RuntimeError(f"读取音频元信息失败: {completed.stderr.strip() or 'ffprobe 执行异常'}")
+        raise RuntimeError(f"Failed to read audio metadata: {completed.stderr.strip() or 'ffprobe execution failed'}")
 
     try:
         data = json.loads(completed.stdout)
     except ValueError as exc:
-        raise RuntimeError("解析 ffprobe 输出失败") from exc
+        raise RuntimeError("Failed to parse ffprobe output") from exc
 
     fmt = data.get("format") or {}
     streams = data.get("streams") or []
     audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if audio_stream is None:
-        raise ValueError("所选文件不包含有效音频流")
+        raise ValueError("Selected file does not contain a valid audio stream")
 
     duration_str = fmt.get("duration") or audio_stream.get("duration") or "0"
     duration = float(duration_str)
     if duration <= 0:
-        raise ValueError("无法识别该音频的有效时长")
+        raise ValueError("Unable to determine valid audio duration")
 
     bit_rate_raw = fmt.get("bit_rate") or audio_stream.get("bit_rate") or 0
     sample_rate_raw = audio_stream.get("sample_rate") or 0
@@ -350,7 +350,7 @@ def extract_waveform_peaks(input_path: str, duration: float, peaks_count: int = 
     _, stderr_bytes = proc.communicate(timeout=30)
     if proc.returncode != 0 and not peaks:
         stderr_text = stderr_bytes.decode("utf-8", errors="ignore").strip()
-        raise RuntimeError(f"提取音频波形失败: {stderr_text}")
+        raise RuntimeError(f"Failed to extract audio waveform: {stderr_text}")
 
     if not peaks:
         return [0.1] * target_peaks
@@ -412,12 +412,12 @@ def split_audio(
     )
 
     if export_mode not in ("copy", "reencode"):
-        raise ValueError(f"不支持的导出模式: {export_mode}")
+        raise ValueError(f"Unsupported export mode: {export_mode}")
 
     if export_mode == "reencode":
         fmt_key = output_format.lower().strip()
         if fmt_key not in REENCODE_FORMAT_MAP:
-            raise ValueError(f"不支持的输出格式: {output_format}")
+            raise ValueError(f"Unsupported output format: {output_format}")
         fmt_spec = REENCODE_FORMAT_MAP[fmt_key]
         out_ext = fmt_spec["ext"]
     else:
@@ -426,8 +426,8 @@ def split_audio(
 
     total = len(segments)
     if on_log:
-        mode_desc = "无损快速（流拷贝）" if export_mode == "copy" else f"精确重编码（{output_format.upper()}）"
-        on_log(f"准备拆分音频「{source.name}」，共 {total} 段，导出模式：{mode_desc}", "info")
+        mode_desc = "Lossless Fast (Stream Copy)" if export_mode == "copy" else f"Accurate Re-encode ({output_format.upper()})"
+        on_log(f'Preparing to split "{source.name}" into {total} segments (mode: {mode_desc})', "info")
 
     outputs: list[dict[str, Any]] = []
     for idx, seg in enumerate(segments, start=1):
@@ -436,7 +436,7 @@ def split_audio(
 
         if on_progress:
             percent = int(((idx - 1) / total) * 95)
-            on_progress(percent, f"正在导出第 {idx}/{total} 段：{out_path.name}")
+            on_progress(percent, f"Exporting segment {idx}/{total}: {out_path.name}")
 
         cmd = [ffmpeg_path, "-y", "-v", "error"]
         if export_mode == "copy":
@@ -479,8 +479,8 @@ def split_audio(
             check=False,
         )
         if completed.returncode != 0:
-            error_msg = completed.stderr.strip() or f"ffmpeg 返回码 {completed.returncode}"
-            raise RuntimeError(f"导出第 {idx} 段（{out_path.name}）失败: {error_msg}")
+            error_msg = completed.stderr.strip() or f"ffmpeg exited with code {completed.returncode}"
+            raise RuntimeError(f"Failed to export segment {idx} ({out_path.name}): {error_msg}")
 
         size_bytes = out_path.stat().st_size if out_path.exists() else 0
         outputs.append({
@@ -493,10 +493,10 @@ def split_audio(
             "sizeBytes": size_bytes,
         })
         if on_log:
-            on_log(f"已生成第 {idx}/{total} 段：{out_path.name}（{seg_duration:.2f}s）", "info")
+            on_log(f"Exported segment {idx}/{total}: {out_path.name} ({seg_duration:.2f}s)", "info")
 
     if on_progress:
-        on_progress(100, f"全部 {total} 段导出完成")
+        on_progress(100, f"All {total} segments exported")
 
     return {
         "sourcePath": str(source),

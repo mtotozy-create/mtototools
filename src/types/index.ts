@@ -2,11 +2,12 @@
  * mtototools 全局前端类型定义
  */
 
-export type ToolCategoryId = "media" | "files" | "image" | "system";
+export type ToolCategoryId = "media" | "files" | "image";
 
 export type ToolId =
   | "audio-splitter"
   | "file-finder"
+  | "folder-bookmarks"
   | "batch-rename"
   | "text-diff"
   | "image-watermark"
@@ -396,3 +397,101 @@ export interface TextDiffStats {
   removedLines: number;
   isIdentical: boolean;
 }
+
+// ---- 文件夹收藏工具类型 ----
+
+export interface BookmarkCategory {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
+}
+
+export interface FolderBookmark {
+  id: string;
+  name: string;
+  path: string;
+  categoryId: string | null;
+  note: string;
+  pinned: boolean;
+  iconColor?: string | null;
+  createdAt: string;
+  lastOpenedAt: string | null;
+  backupDir?: string | null;
+  lastBackupAt?: string | null;
+  lastBackupOutputPath?: string | null;
+}
+
+export interface BackupHistoryEntry {
+  bookmarkId: string;
+  bookmarkName: string;
+  sourcePath: string;
+  outputPath: string;
+  filesCopied: number;
+  bytesCopied: number;
+  status: "succeeded" | "failed" | "cancelled" | string;
+  error: string | null;
+}
+
+export interface BackupHistoryRecord {
+  id: string;
+  createdAt: string;
+  mode: "single" | "batch" | string;
+  targetDir: string;
+  skipCacheDirs: boolean;
+  totalFolders: number;
+  succeededFolders: number;
+  totalFiles: number;
+  totalBytes: number;
+  durationMs: number;
+  status: "succeeded" | "partial" | "failed" | "cancelled" | string;
+  items: BackupHistoryEntry[];
+}
+
+export interface FolderBookmarksStore {
+  version: number;
+  defaultTerminal: string | null;
+  defaultBackupDir?: string | null;
+  skipCacheDirs?: boolean;
+  categories: BookmarkCategory[];
+  bookmarks: FolderBookmark[];
+  backupHistory?: BackupHistoryRecord[];
+}
+
+export interface BackupTaskItem {
+  bookmarkId: string;
+  bookmarkName: string;
+  sourcePath: string;
+  targetDir: string;
+}
+
+export interface BackupProgressPayload {
+  jobId: string;
+  status: "scanning" | "running" | "succeeded" | "partial" | "failed" | "cancelled" | string;
+  currentFolderName: string;
+  currentFolderIndex: number;
+  totalFolders: number;
+  copiedFiles: number;
+  totalFiles: number;
+  copiedBytes: number;
+  totalBytes: number;
+  currentFile: string;
+  record: BackupHistoryRecord | null;
+  error: string | null;
+}
+
+export interface TerminalApp {
+  id: string;
+  name: string;
+  available: boolean;
+}
+
+export interface PathValidationItem {
+  path: string;
+  exists: boolean;
+  isDir: boolean;
+  resolvedName: string;
+}
+
+export type BookmarkSortBy = "lastOpened" | "name" | "createdAt";
+export type BookmarkViewMode = "list" | "grid";

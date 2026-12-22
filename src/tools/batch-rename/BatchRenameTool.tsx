@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { JobProgressPanel } from "../../components/common/JobProgressPanel";
 import { useToolJob } from "../../hooks/useToolJob";
+import { useI18n } from "../../i18n";
 import {
   getRenameHistory,
   previewBatchRename,
@@ -53,6 +54,7 @@ export function BatchRenameTool({
   incomingPaths,
   onConsumeIncomingPaths
 }: BatchRenameToolProps = {}) {
+  const { pick } = useI18n();
   const [filePaths, setFilePaths] = useState<string[]>([]);
   const [rules, setRules] = useState<BatchRenameRules>(DEFAULT_RULES);
   const [includeSubdirs, setIncludeSubdirs] = useState(false);
@@ -123,7 +125,7 @@ export function BatchRenameTool({
     const selected = await open({
       directory: true,
       multiple: false,
-      title: "选择要批量重命名的文件夹"
+      title: pick("Select Folder to Batch Rename", "选择要批量重命名的文件夹")
     });
     if (!selected || Array.isArray(selected)) {
       return;
@@ -136,12 +138,12 @@ export function BatchRenameTool({
     } catch (error) {
       setPreviewError(error instanceof Error ? error.message : String(error));
     }
-  }, [includeSubdirs, resetJob]);
+  }, [includeSubdirs, resetJob, pick]);
 
   const handleImportFiles = useCallback(async () => {
     const selected = await open({
       multiple: true,
-      title: "选择要批量重命名的文件"
+      title: pick("Select Files to Batch Rename", "选择要批量重命名的文件")
     });
     if (!selected) {
       return;
@@ -150,7 +152,7 @@ export function BatchRenameTool({
     setUndoMessage(null);
     const list = Array.isArray(selected) ? selected : [selected];
     setFilePaths((prev) => Array.from(new Set([...prev, ...list])));
-  }, [resetJob]);
+  }, [resetJob, pick]);
 
   const handleUpdateRule = useCallback(
     <K extends keyof BatchRenameRules>(key: K, value: BatchRenameRules[K]) => {
@@ -175,14 +177,19 @@ export function BatchRenameTool({
     setPreviewError(null);
     try {
       const res = await undoBatchRename(batchId);
-      setUndoMessage(`已成功撤销批次 ${res.batchId}，还原了 ${res.restoredCount} 个文件。`);
+      setUndoMessage(
+        pick(
+          `Undid batch ${res.batchId} and restored ${res.restoredCount} files.`,
+          `已成功撤销批次 ${res.batchId}，还原了 ${res.restoredCount} 个文件。`
+        )
+      );
       await refreshHistory();
       // 清空当前旧路径列表，提示用户按需重新导入或刷新
       setFilePaths([]);
     } catch (error) {
       setPreviewError(error instanceof Error ? error.message : String(error));
     }
-  }, [refreshHistory]);
+  }, [refreshHistory, pick]);
 
   const latestUndoable = history.find((item) => !item.undone);
 
@@ -190,9 +197,12 @@ export function BatchRenameTool({
     <div className="tool-page">
       <header className="page-header">
         <div>
-          <h1>批量重命名</h1>
+          <h1>{pick("Batch Rename", "批量重命名")}</h1>
           <p className="page-desc">
-            支持查找替换（含正则）、前缀/后缀、大小写规范与自动序号递增，改名前实时检测冲突并支持一键撤销。
+            {pick(
+              "Find & replace (with regex), prefixes/suffixes, casing, and auto-numbering with live conflict detection and one-click undo.",
+              "支持查找替换（含正则）、前缀/后缀、大小写规范与自动序号递增，改名前实时检测冲突并支持一键撤销。"
+            )}
           </p>
         </div>
         <div className="header-actions">
@@ -201,19 +211,24 @@ export function BatchRenameTool({
               type="button"
               className="btn-secondary"
               onClick={() => handleUndoLatest(latestUndoable.batchId)}
-              title="还原最近一次批量重命名"
+              title={pick("Restore the last batch rename", "还原最近一次批量重命名")}
             >
               <Undo2 size={15} />
-              <span>撤销上次改名 ({latestUndoable.count}项)</span>
+              <span>
+                {pick(
+                  `Undo Last Rename (${latestUndoable.count})`,
+                  `撤销上次改名 (${latestUndoable.count}项)`
+                )}
+              </span>
             </button>
           )}
           <button type="button" className="btn-secondary" onClick={handleImportFiles}>
             <FilePlus2 size={15} />
-            <span>添加文件</span>
+            <span>{pick("Add Files", "添加文件")}</span>
           </button>
           <button type="button" className="btn-primary" onClick={handleImportDirectory}>
             <FolderOpen size={15} />
-            <span>导入目录</span>
+            <span>{pick("Import Folder", "导入目录")}</span>
           </button>
         </div>
       </header>
@@ -224,7 +239,7 @@ export function BatchRenameTool({
       {/* 规则编排面板 */}
       <section className="card">
         <div className="section-toolbar">
-          <h3 className="card-title">重命名规则</h3>
+          <h3 className="card-title">{pick("Rename Rules", "重命名规则")}</h3>
           <div className="inline-controls">
             <label className="checkbox-inline">
               <input
@@ -232,7 +247,7 @@ export function BatchRenameTool({
                 checked={includeSubdirs}
                 onChange={(e) => setIncludeSubdirs(e.target.checked)}
               />
-              <span>导入目录时包含子目录</span>
+              <span>{pick("Include subfolders when importing a folder", "导入目录时包含子目录")}</span>
             </label>
             <button
               type="button"
@@ -240,7 +255,7 @@ export function BatchRenameTool({
               onClick={() => setRules(DEFAULT_RULES)}
             >
               <RotateCcw size={13} />
-              <span>重置规则</span>
+              <span>{pick("Reset Rules", "重置规则")}</span>
             </button>
           </div>
         </div>
@@ -248,24 +263,24 @@ export function BatchRenameTool({
         <div className="rules-grid">
           {/* 查找替换 */}
           <div className="rule-block">
-            <div className="rule-block-title">1. 查找与替换</div>
+            <div className="rule-block-title">{pick("1. Find & Replace", "1. 查找与替换")}</div>
             <div className="rule-fields">
               <label className="field-stack">
-                <span>查找内容</span>
+                <span>{pick("Find", "查找内容")}</span>
                 <input
                   type="text"
                   value={rules.findText}
                   onChange={(e) => handleUpdateRule("findText", e.target.value)}
-                  placeholder="支持普通文本或正则表达式"
+                  placeholder={pick("Plain text or regular expression", "支持普通文本或正则表达式")}
                 />
               </label>
               <label className="field-stack">
-                <span>替换为</span>
+                <span>{pick("Replace With", "替换为")}</span>
                 <input
                   type="text"
                   value={rules.replaceText}
                   onChange={(e) => handleUpdateRule("replaceText", e.target.value)}
-                  placeholder="留空表示删除匹配文本"
+                  placeholder={pick("Leave blank to delete matched text", "留空表示删除匹配文本")}
                 />
               </label>
               <div className="checkbox-row">
@@ -275,7 +290,7 @@ export function BatchRenameTool({
                     checked={rules.useRegex}
                     onChange={(e) => handleUpdateRule("useRegex", e.target.checked)}
                   />
-                  <span>正则模式</span>
+                  <span>{pick("Regex", "正则模式")}</span>
                 </label>
                 <label className="checkbox-inline">
                   <input
@@ -283,7 +298,7 @@ export function BatchRenameTool({
                     checked={rules.caseSensitive}
                     onChange={(e) => handleUpdateRule("caseSensitive", e.target.checked)}
                   />
-                  <span>区分大小写</span>
+                  <span>{pick("Case Sensitive", "区分大小写")}</span>
                 </label>
               </div>
             </div>
@@ -291,66 +306,66 @@ export function BatchRenameTool({
 
           {/* 前缀后缀与大小写 */}
           <div className="rule-block">
-            <div className="rule-block-title">2. 前缀 / 后缀与大小写</div>
+            <div className="rule-block-title">{pick("2. Prefix / Suffix & Casing", "2. 前缀 / 后缀与大小写")}</div>
             <div className="rule-fields">
               <div className="two-col">
                 <label className="field-stack">
-                  <span>前缀</span>
+                  <span>{pick("Prefix", "前缀")}</span>
                   <input
                     type="text"
                     value={rules.prefix}
                     onChange={(e) => handleUpdateRule("prefix", e.target.value)}
-                    placeholder="如 2026_"
+                    placeholder={pick("e.g. 2026_", "如 2026_")}
                   />
                 </label>
                 <label className="field-stack">
-                  <span>后缀（扩展名前）</span>
+                  <span>{pick("Suffix (before extension)", "后缀（扩展名前）")}</span>
                   <input
                     type="text"
                     value={rules.suffix}
                     onChange={(e) => handleUpdateRule("suffix", e.target.value)}
-                    placeholder="如 _final"
+                    placeholder={pick("e.g. _final", "如 _final")}
                   />
                 </label>
               </div>
               <div className="two-col">
                 <label className="field-stack">
-                  <span>主干大小写</span>
+                  <span>{pick("Name Casing", "主干大小写")}</span>
                   <select
                     value={rules.caseMode}
                     onChange={(e) =>
                       handleUpdateRule("caseMode", e.target.value as BatchRenameRules["caseMode"])
                     }
                   >
-                    <option value="keep">保持原样</option>
-                    <option value="lower">全部小写</option>
-                    <option value="upper">全部大写</option>
-                    <option value="title">首字母大写</option>
+                    <option value="keep">{pick("Keep Original", "保持原样")}</option>
+                    <option value="lower">{pick("lowercase", "全部小写")}</option>
+                    <option value="upper">{pick("UPPERCASE", "全部大写")}</option>
+                    <option value="title">{pick("Title Case", "首字母大写")}</option>
                   </select>
                 </label>
                 <label className="field-stack">
-                  <span>扩展名处理</span>
+                  <span>{pick("Extension", "扩展名处理")}</span>
                   <select
                     value={rules.extMode}
                     onChange={(e) =>
                       handleUpdateRule("extMode", e.target.value as BatchRenameRules["extMode"])
                     }
                   >
-                    <option value="keep">保持原样</option>
-                    <option value="lower">转小写</option>
-                    <option value="upper">转大写</option>
-                    <option value="custom">统一指定</option>
+                    <option value="keep">{pick("Keep Original", "保持原样")}</option>
+                    <option value="lower">{pick("lowercase", "转小写")}</option>
+                    <option value="upper">{pick("UPPERCASE", "转大写")}</option>
+                    <option value="custom">{pick("Custom", "统一指定")}</option>
                   </select>
                 </label>
               </div>
               {rules.extMode === "custom" && (
                 <label className="field-stack">
-                  <span>自定义扩展名（不含点号）</span>
+                  <span>{pick("Custom Extension (without dot)", "自定义扩展名（不含点号）")}</span>
                   <input
                     type="text"
                     value={rules.customExt}
                     onChange={(e) => handleUpdateRule("customExt", e.target.value)}
-                    placeholder="例如 mp3"
+                    placeholder={pick("e.g. mp3", "例如 mp3")}
                   />
                 </label>
               )}
@@ -366,13 +381,13 @@ export function BatchRenameTool({
                   checked={rules.numberingEnabled}
                   onChange={(e) => handleUpdateRule("numberingEnabled", e.target.checked)}
                 />
-                <span>3. 自动序号递增</span>
+                <span>{pick("3. Auto Numbering", "3. 自动序号递增")}</span>
               </label>
             </div>
             <div className={`rule-fields ${!rules.numberingEnabled ? "dimmed" : ""}`}>
               <div className="two-col">
                 <label className="field-stack">
-                  <span>位置</span>
+                  <span>{pick("Position", "位置")}</span>
                   <select
                     value={rules.numberingPosition}
                     disabled={!rules.numberingEnabled}
@@ -383,12 +398,12 @@ export function BatchRenameTool({
                       )
                     }
                   >
-                    <option value="suffix">追加到末尾</option>
-                    <option value="prefix">添加到开头</option>
+                    <option value="suffix">{pick("Append to End", "追加到末尾")}</option>
+                    <option value="prefix">{pick("Prepend to Start", "添加到开头")}</option>
                   </select>
                 </label>
                 <label className="field-stack">
-                  <span>分隔符</span>
+                  <span>{pick("Separator", "分隔符")}</span>
                   <input
                     type="text"
                     disabled={!rules.numberingEnabled}
@@ -399,7 +414,7 @@ export function BatchRenameTool({
               </div>
               <div className="three-col">
                 <label className="field-stack">
-                  <span>起始值</span>
+                  <span>{pick("Start", "起始值")}</span>
                   <input
                     type="number"
                     disabled={!rules.numberingEnabled}
@@ -408,7 +423,7 @@ export function BatchRenameTool({
                   />
                 </label>
                 <label className="field-stack">
-                  <span>步长</span>
+                  <span>{pick("Step", "步长")}</span>
                   <input
                     type="number"
                     min={1}
@@ -420,7 +435,7 @@ export function BatchRenameTool({
                   />
                 </label>
                 <label className="field-stack">
-                  <span>补零位数</span>
+                  <span>{pick("Zero Padding", "补零位数")}</span>
                   <input
                     type="number"
                     min={1}
@@ -445,16 +460,22 @@ export function BatchRenameTool({
       <section className="card">
         <div className="section-toolbar">
           <div className="preview-summary">
-            <h3 className="card-title">实时改名预览</h3>
+            <h3 className="card-title">{pick("Live Rename Preview", "实时改名预览")}</h3>
             {preview && (
               <div className="meta-badges">
-                <span className="badge">共 {preview.total} 项</span>
-                <span className="badge primary">将变更 {preview.changedCount} 项</span>
+                <span className="badge">{pick(`Total ${preview.total}`, `共 ${preview.total} 项`)}</span>
+                <span className="badge primary">
+                  {pick(`Will Change ${preview.changedCount}`, `将变更 ${preview.changedCount} 项`)}
+                </span>
                 {preview.conflictCount > 0 && (
-                  <span className="badge danger">冲突 {preview.conflictCount} 项</span>
+                  <span className="badge danger">
+                    {pick(`Conflicts ${preview.conflictCount}`, `冲突 ${preview.conflictCount} 项`)}
+                  </span>
                 )}
                 {preview.invalidCount > 0 && (
-                  <span className="badge danger">非法 {preview.invalidCount} 项</span>
+                  <span className="badge danger">
+                    {pick(`Invalid ${preview.invalidCount}`, `非法 ${preview.invalidCount} 项`)}
+                  </span>
                 )}
               </div>
             )}
@@ -470,7 +491,7 @@ export function BatchRenameTool({
                 }}
               >
                 <Trash2 size={13} />
-                <span>清空列表</span>
+                <span>{pick("Clear List", "清空列表")}</span>
               </button>
             )}
             <button
@@ -480,23 +501,26 @@ export function BatchRenameTool({
               onClick={handleApply}
             >
               <Play size={14} />
-              <span>{isRunning ? "正在重命名..." : "执行批量重命名"}</span>
+              <span>{isRunning ? pick("Renaming...", "正在重命名...") : pick("Apply Batch Rename", "执行批量重命名")}</span>
             </button>
           </div>
         </div>
 
         {!preview ? (
           <div className="muted-box">
-            请点击右上角「导入目录」或「添加文件」，即可在此实时预览改名前后效果。
+            {pick(
+              'Click "Import Folder" or "Add Files" in the top-right corner to preview rename results in real time.',
+              "请点击右上角「导入目录」或「添加文件」，即可在此实时预览改名前后效果。"
+            )}
           </div>
         ) : (
           <div className="result-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>原文件名</th>
-                  <th>新文件名</th>
-                  <th>状态</th>
+                  <th>{pick("Original Name", "原文件名")}</th>
+                  <th>{pick("New Name", "新文件名")}</th>
+                  <th>{pick("Status", "状态")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -507,9 +531,11 @@ export function BatchRenameTool({
                       {item.targetName}
                     </td>
                     <td>
-                      {item.status === "ok" && <span className="status-tag ok">将修改</span>}
+                      {item.status === "ok" && (
+                        <span className="status-tag ok">{pick("Will Rename", "将修改")}</span>
+                      )}
                       {item.status === "unchanged" && (
-                        <span className="status-tag neutral">无变化</span>
+                        <span className="status-tag neutral">{pick("Unchanged", "无变化")}</span>
                       )}
                       {(item.status === "conflict" || item.status === "invalid") && (
                         <span className="status-tag danger">{item.reason}</span>

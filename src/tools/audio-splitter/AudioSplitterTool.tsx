@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { JobProgressPanel } from "../../components/common/JobProgressPanel";
 import { useToolJob } from "../../hooks/useToolJob";
+import { useI18n } from "../../i18n";
 import { openPath, probeAudioAndWaveform } from "../../lib/api";
 import { formatFileSize, formatSeconds, parseTimeText } from "../../lib/time";
 import type {
@@ -32,6 +33,7 @@ function createId(): string {
  * 音频拆分 / 片段提取工具主界面
  */
 export function AudioSplitterTool() {
+  const { pick } = useI18n();
   const [probe, setProbe] = useState<AudioProbeResult | null>(null);
   const [loadingProbe, setLoadingProbe] = useState(false);
   const [probeError, setProbeError] = useState<string | null>(null);
@@ -56,8 +58,8 @@ export function AudioSplitterTool() {
   const handleSelectAudio = useCallback(async () => {
     const selected = await open({
       multiple: false,
-      title: "选择要拆分的音频文件",
-      filters: [{ name: "音频文件", extensions: AUDIO_EXTENSIONS }]
+      title: pick("Select Audio File to Split", "选择要拆分的音频文件"),
+      filters: [{ name: pick("Audio Files", "音频文件"), extensions: AUDIO_EXTENSIONS }]
     });
     if (!selected || Array.isArray(selected)) {
       return;
@@ -90,18 +92,18 @@ export function AudioSplitterTool() {
     } finally {
       setLoadingProbe(false);
     }
-  }, [resetJob]);
+  }, [resetJob, pick]);
 
   const handleSelectOutputDir = useCallback(async () => {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: "选择导出目录"
+      title: pick("Select Output Directory", "选择导出目录")
     });
     if (selected && !Array.isArray(selected)) {
       setOutputDir(selected);
     }
-  }, []);
+  }, [pick]);
 
   const handleAddRange = useCallback(() => {
     const duration = probe?.metadata.duration ?? 60;
@@ -263,14 +265,17 @@ export function AudioSplitterTool() {
     <div className="tool-page">
       <header className="page-header">
         <div>
-          <h1>音频拆分 / 片段提取</h1>
+          <h1>{pick("Audio Splitter / Clip Extractor", "音频拆分 / 片段提取")}</h1>
           <p className="page-desc">
-            支持可视化波形试听打点，提供自定义多区间提取、按分割点切分与固定时长等分三种模式。
+            {pick(
+              "Visualize waveforms with playback and markers. Supports custom ranges, split points, and fixed-duration splitting.",
+              "支持可视化波形试听打点，提供自定义多区间提取、按分割点切分与固定时长等分三种模式。"
+            )}
           </p>
         </div>
         <button type="button" className="btn-primary" onClick={handleSelectAudio} disabled={loadingProbe}>
           <FileAudio size={16} />
-          <span>{probe ? "更换音频文件" : "选择音频文件"}</span>
+          <span>{probe ? pick("Change Audio File", "更换音频文件") : pick("Select Audio File", "选择音频文件")}</span>
         </button>
       </header>
 
@@ -279,17 +284,25 @@ export function AudioSplitterTool() {
       {!probe && !loadingProbe && (
         <section className="card empty-drop-card">
           <FileAudio size={40} className="empty-icon" />
-          <h3>选择一个音频文件开始拆分</h3>
-          <p className="muted">支持 MP3、WAV、M4A、FLAC、OGG、AAC、OPUS 等主流格式</p>
+          <h3>{pick("Select an audio file to start splitting", "选择一个音频文件开始拆分")}</h3>
+          <p className="muted">
+            {pick(
+              "Supports MP3, WAV, M4A, FLAC, OGG, AAC, OPUS, and more",
+              "支持 MP3、WAV、M4A、FLAC、OGG、AAC、OPUS 等主流格式"
+            )}
+          </p>
           <button type="button" className="btn-primary" onClick={handleSelectAudio}>
-            选择音频文件
+            {pick("Select Audio File", "选择音频文件")}
           </button>
         </section>
       )}
 
       {loadingProbe && (
         <section className="card loading-card">
-          正在读取音频元信息并生成轻量波形预览，请稍候...
+          {pick(
+            "Reading audio metadata and generating waveform preview...",
+            "正在读取音频元信息并生成轻量波形预览，请稍候..."
+          )}
         </section>
       )}
 
@@ -303,7 +316,9 @@ export function AudioSplitterTool() {
                 <div className="file-path muted">{probe.metadata.path}</div>
               </div>
               <div className="meta-badges">
-                <span className="badge">时长 {formatSeconds(probe.metadata.duration, false)}</span>
+                <span className="badge">
+                  {pick("Duration", "时长")} {formatSeconds(probe.metadata.duration, false)}
+                </span>
                 <span className="badge">{probe.metadata.codec.toUpperCase() || probe.metadata.extension.toUpperCase()}</span>
                 {probe.metadata.sampleRate > 0 && (
                   <span className="badge">{(probe.metadata.sampleRate / 1000).toFixed(1)} kHz</span>
@@ -334,21 +349,21 @@ export function AudioSplitterTool() {
                 className={`tab-btn ${splitMode === "ranges" ? "active" : ""}`}
                 onClick={() => setSplitMode("ranges")}
               >
-                自定义区间提取
+                {pick("Custom Ranges", "自定义区间提取")}
               </button>
               <button
                 type="button"
                 className={`tab-btn ${splitMode === "split_points" ? "active" : ""}`}
                 onClick={() => setSplitMode("split_points")}
               >
-                按分割点切分
+                {pick("Split Points", "按分割点切分")}
               </button>
               <button
                 type="button"
                 className={`tab-btn ${splitMode === "fixed_duration" ? "active" : ""}`}
                 onClick={() => setSplitMode("fixed_duration")}
               >
-                按固定时长等分
+                {pick("Fixed Duration", "按固定时长等分")}
               </button>
             </div>
 
@@ -356,11 +371,13 @@ export function AudioSplitterTool() {
               <div className="mode-body">
                 <div className="section-toolbar">
                   <span className="muted">
-                    点击某一行设为当前编辑段，试听时按 <code>[</code> / <code>]</code> 可快速填入起止时间
+                    {pick("Click a row to edit; press ", "点击某一行设为当前编辑段，试听时按 ")}
+                    <code>[</code> / <code>]</code>
+                    {pick(" during playback to set start/end times", " 可快速填入起止时间")}
                   </span>
                   <button type="button" className="btn-secondary btn-sm" onClick={handleAddRange}>
                     <Plus size={14} />
-                    <span>添加片段</span>
+                    <span>{pick("Add Clip", "添加片段")}</span>
                   </button>
                 </div>
 
@@ -383,7 +400,7 @@ export function AudioSplitterTool() {
                       >
                         <span className="range-index">#{idx + 1}</span>
                         <label className="field-inline">
-                          <span>开始</span>
+                          <span>{pick("Start", "开始")}</span>
                           <input
                             type="text"
                             value={item.start}
@@ -392,7 +409,7 @@ export function AudioSplitterTool() {
                           />
                         </label>
                         <label className="field-inline">
-                          <span>结束</span>
+                          <span>{pick("End", "结束")}</span>
                           <input
                             type="text"
                             value={item.end}
@@ -401,18 +418,18 @@ export function AudioSplitterTool() {
                           />
                         </label>
                         <label className="field-inline grow">
-                          <span>片段名（可选）</span>
+                          <span>{pick("Clip Name (optional)", "片段名（可选）")}</span>
                           <input
                             type="text"
                             value={item.name}
                             onChange={(e) => handleUpdateRange(item.id, "name", e.target.value)}
-                            placeholder="留空自动按起止时间命名"
+                            placeholder={pick("Leave blank to auto-name by time range", "留空自动按起止时间命名")}
                           />
                         </label>
                         <span className="range-duration">
                           {valid && startSec !== null && endSec !== null
                             ? `${(endSec - startSec).toFixed(1)}s`
-                            : "时间无效"}
+                            : pick("Invalid time", "时间无效")}
                         </span>
                         <button
                           type="button"
@@ -422,7 +439,7 @@ export function AudioSplitterTool() {
                             handleRemoveRange(item.id);
                           }}
                           disabled={ranges.length <= 1}
-                          title="删除该片段"
+                          title={pick("Delete clip", "删除该片段")}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -437,7 +454,12 @@ export function AudioSplitterTool() {
               <div className="mode-body">
                 <div className="section-toolbar">
                   <span className="muted">
-                    在波形处试听并按 <code>M</code> 键打分割点，或在右侧手动输入时间点添加
+                    {pick("Press ", "在波形处试听并按 ")}
+                    <code>M</code>
+                    {pick(
+                      " during playback to drop a split point, or enter a time on the right",
+                      " 键打分割点，或在右侧手动输入时间点添加"
+                    )}
                   </span>
                   <div className="inline-add-group">
                     <input
@@ -452,23 +474,28 @@ export function AudioSplitterTool() {
                       onClick={handleAddSplitPointManual}
                     >
                       <Plus size={14} />
-                      <span>添加分割点</span>
+                      <span>{pick("Add Split Point", "添加分割点")}</span>
                     </button>
                   </div>
                 </div>
 
                 {splitPoints.length === 0 ? (
-                  <div className="muted-box">暂未添加分割点。添加 N 个分割点后，音频将被切分为 N + 1 段。</div>
+                  <div className="muted-box">
+                    {pick(
+                      "No split points added yet. Adding N split points splits the audio into N + 1 segments.",
+                      "暂未添加分割点。添加 N 个分割点后，音频将被切分为 N + 1 段。"
+                    )}
+                  </div>
                 ) : (
                   <div className="chip-list">
                     {splitPoints.map((pt, idx) => (
                       <div key={`${pt}-${idx}`} className="point-chip">
-                        <span>分割点 #{idx + 1}: {pt}</span>
+                        <span>{pick(`Split Point #${idx + 1}: ${pt}`, `分割点 #${idx + 1}: ${pt}`)}</span>
                         <button
                           type="button"
                           className="chip-remove"
                           onClick={() => handleRemoveSplitPoint(idx)}
-                          title="移除分割点"
+                          title={pick("Remove split point", "移除分割点")}
                         >
                           ×
                         </button>
@@ -483,7 +510,7 @@ export function AudioSplitterTool() {
               <div className="mode-body">
                 <div className="fixed-duration-row">
                   <label className="field-inline">
-                    <span>每段时长（秒）</span>
+                    <span>{pick("Segment Duration (sec)", "每段时长（秒）")}</span>
                     <input
                       type="number"
                       min={1}
@@ -494,10 +521,10 @@ export function AudioSplitterTool() {
                   </label>
                   <div className="preset-buttons">
                     {[
-                      { label: "30 秒", sec: 30 },
-                      { label: "1 分钟", sec: 60 },
-                      { label: "5 分钟", sec: 300 },
-                      { label: "10 分钟", sec: 600 }
+                      { label: pick("30s", "30 秒"), sec: 30 },
+                      { label: pick("1 min", "1 分钟"), sec: 60 },
+                      { label: pick("5 min", "5 分钟"), sec: 300 },
+                      { label: pick("10 min", "10 分钟"), sec: 600 }
                     ].map((preset) => (
                       <button
                         key={preset.sec}
@@ -511,8 +538,12 @@ export function AudioSplitterTool() {
                   </div>
                 </div>
                 <div className="muted">
-                  当前音频总长 {formatSeconds(probe.metadata.duration, false)}，预计等分为{" "}
-                  <strong>{estimatedFixedCount}</strong> 段。
+                  {pick(
+                    `Total duration ${formatSeconds(probe.metadata.duration, false)}, estimated `,
+                    `当前音频总长 ${formatSeconds(probe.metadata.duration, false)}，预计等分为 `
+                  )}
+                  <strong>{estimatedFixedCount}</strong>
+                  {pick(" segments.", " 段。")}
                 </div>
               </div>
             )}
@@ -520,10 +551,10 @@ export function AudioSplitterTool() {
 
           {/* 导出设置面板 */}
           <section className="card">
-            <h3 className="card-title">导出设置</h3>
+            <h3 className="card-title">{pick("Export Settings", "导出设置")}</h3>
             <div className="export-grid">
               <div className="field-group">
-                <label className="field-label">编码策略</label>
+                <label className="field-label">{pick("Encoding Strategy", "编码策略")}</label>
                 <div className="radio-group">
                   <label className="radio-card">
                     <input
@@ -533,8 +564,13 @@ export function AudioSplitterTool() {
                       onChange={() => setExportMode("copy")}
                     />
                     <div>
-                      <div className="radio-title">无损快速（推荐）</div>
-                      <div className="radio-desc">原格式流拷贝，秒级完成、零音质损失</div>
+                      <div className="radio-title">{pick("Lossless Fast (Recommended)", "无损快速（推荐）")}</div>
+                      <div className="radio-desc">
+                        {pick(
+                          "Stream copy in original format — instant with zero quality loss",
+                          "原格式流拷贝，秒级完成、零音质损失"
+                        )}
+                      </div>
                     </div>
                   </label>
                   <label className="radio-card">
@@ -545,8 +581,13 @@ export function AudioSplitterTool() {
                       onChange={() => setExportMode("reencode")}
                     />
                     <div>
-                      <div className="radio-title">精确重编码</div>
-                      <div className="radio-desc">毫秒级精准切割，支持转换输出格式</div>
+                      <div className="radio-title">{pick("Exact Re-encode", "精确重编码")}</div>
+                      <div className="radio-desc">
+                        {pick(
+                          "Millisecond-accurate cuts with format conversion",
+                          "毫秒级精准切割，支持转换输出格式"
+                        )}
+                      </div>
                     </div>
                   </label>
                 </div>
@@ -555,24 +596,24 @@ export function AudioSplitterTool() {
               {exportMode === "reencode" && (
                 <div className="reencode-row">
                   <label className="field-inline">
-                    <span>输出格式</span>
+                    <span>{pick("Output Format", "输出格式")}</span>
                     <select
                       value={outputFormat}
                       onChange={(e) => setOutputFormat(e.target.value as AudioOutputFormat)}
                     >
                       <option value="mp3">MP3</option>
-                      <option value="wav">WAV (无损)</option>
+                      <option value="wav">{pick("WAV (Lossless)", "WAV (无损)")}</option>
                       <option value="m4a">M4A (AAC)</option>
-                      <option value="flac">FLAC (无损)</option>
+                      <option value="flac">{pick("FLAC (Lossless)", "FLAC (无损)")}</option>
                     </select>
                   </label>
 
                   {(outputFormat === "mp3" || outputFormat === "m4a") && (
                     <label className="field-inline">
-                      <span>比特率</span>
+                      <span>{pick("Bitrate", "比特率")}</span>
                       <select value={bitrate} onChange={(e) => setBitrate(e.target.value)}>
                         <option value="128k">128 kbps</option>
-                        <option value="192k">192 kbps (推荐)</option>
+                        <option value="192k">{pick("192 kbps (Recommended)", "192 kbps (推荐)")}</option>
                         <option value="256k">256 kbps</option>
                         <option value="320k">320 kbps</option>
                       </select>
@@ -582,17 +623,17 @@ export function AudioSplitterTool() {
               )}
 
               <div className="field-group">
-                <label className="field-label">输出目录</label>
+                <label className="field-label">{pick("Output Directory", "输出目录")}</label>
                 <div className="dir-picker-row">
                   <input
                     type="text"
                     value={outputDir}
                     onChange={(e) => setOutputDir(e.target.value)}
-                    placeholder="留空则默认保存到原音频所在目录"
+                    placeholder={pick("Leave blank to save alongside the original audio file", "留空则默认保存到原音频所在目录")}
                   />
                   <button type="button" className="btn-secondary" onClick={handleSelectOutputDir}>
                     <FolderOpen size={15} />
-                    <span>选择目录</span>
+                    <span>{pick("Choose Folder", "选择目录")}</span>
                   </button>
                 </div>
               </div>
@@ -606,7 +647,7 @@ export function AudioSplitterTool() {
                 disabled={isRunning}
               >
                 <Scissors size={16} />
-                <span>{isRunning ? "正在拆分导出..." : "开始拆分并导出"}</span>
+                <span>{isRunning ? pick("Splitting & Exporting...", "正在拆分导出...") : pick("Start Split & Export", "开始拆分并导出")}</span>
               </button>
             </div>
           </section>
@@ -616,14 +657,16 @@ export function AudioSplitterTool() {
           {splitResult && (
             <section className="card">
               <div className="section-toolbar">
-                <h3 className="card-title">导出结果（共 {splitResult.count} 段）</h3>
+                <h3 className="card-title">
+                  {pick(`Export Results (${splitResult.count} segments)`, `导出结果（共 ${splitResult.count} 段）`)}
+                </h3>
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
                   onClick={() => openPath(splitResult.outputDir)}
                 >
                   <FolderOpen size={14} />
-                  <span>打开输出目录</span>
+                  <span>{pick("Open Output Folder", "打开输出目录")}</span>
                 </button>
               </div>
               <div className="result-table-wrap">
@@ -631,11 +674,11 @@ export function AudioSplitterTool() {
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>文件名</th>
-                      <th>区间</th>
-                      <th>时长</th>
-                      <th>大小</th>
-                      <th>操作</th>
+                      <th>{pick("File Name", "文件名")}</th>
+                      <th>{pick("Range", "区间")}</th>
+                      <th>{pick("Duration", "时长")}</th>
+                      <th>{pick("Size", "大小")}</th>
+                      <th>{pick("Action", "操作")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -655,7 +698,7 @@ export function AudioSplitterTool() {
                             onClick={() => openPath(item.path)}
                           >
                             <ExternalLink size={13} />
-                            <span>打开</span>
+                            <span>{pick("Open", "打开")}</span>
                           </button>
                         </td>
                       </tr>
